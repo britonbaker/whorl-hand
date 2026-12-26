@@ -33,10 +33,10 @@ The skin in the ready file is plain. [Whorl](https://github.com/britonbaker/whor
 import {addWhorl} from 'whorl-three'
 
 for (const m of hand.meshes) m.material.color.set('#8a5a3c')
-await addWhorl(hand.scene, {side: 'right'})
+await addWhorl(hand.scene, {side: 'right', creases: {joints: false}})
 ```
 
-Keep `side`: the bones in this file don't say which hand they belong to.
+Keep both options. The bones in this file don't say which hand they belong to, and the hand already has folds at its joints, so Whorl shouldn't draw a second set.
 
 ## Try it here
 
