@@ -2,7 +2,9 @@
 
 A human hand for Three.js. Load it and pose it with five numbers, or change its shape and bake your own.
 
-![The same hand open, relaxed, pointing and in a fist](images/hand.jpg)
+![Four 3D hands: open, relaxed, pointing and in a fist, in four skin tones](images/hand.jpg)
+
+*One hand, four poses. The skin is [Whorl](https://github.com/britonbaker/whorl).*
 
 ## A ready hand
 
@@ -25,7 +27,16 @@ import url from 'whorl-hand/hand.glb?url'
 const hand = await loadHand(url)
 ```
 
-The skin in the ready file is plain. The studio draws a richer one, and [Whorl](https://github.com/britonbaker/whorl) adds fingerprints, creases and nails to any hand.
+The skin in the ready file is plain. [Whorl](https://github.com/britonbaker/whorl) (`npm install whorl-three`) adds the prints, creases and skin you see above:
+
+```js
+import {addWhorl} from 'whorl-three'
+
+for (const m of hand.meshes) m.material.color.set('#8a5a3c')
+await addWhorl(hand.scene, {side: 'right'})
+```
+
+Keep `side`: the bones in this file don't say which hand they belong to.
 
 ## Try it here
 
