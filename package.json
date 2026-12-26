@@ -1,0 +1,65 @@
+{
+  "name": "whorl-hand",
+  "version": "0.1.0",
+  "description": "A human hand for Three.js, made from formulas: ready to load, five numbers to pose it, and the tools to bake your own.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Briton Baker",
+  "exports": {
+    ".": "./src/index.js",
+    "./baker": "./src/baker.js",
+    "./creatures": "./src/creatures.js",
+    "./flesh": "./public/flesh.js",
+    "./hand.glb": "./public/rigs/hand.glb",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "public",
+    "!public/three.core.js",
+    "!public/three.module.js",
+    "!public/*.html",
+    "!public/*.css",
+    "!public/*.webp",
+    "!public/mark.svg",
+    "!public/examples.json",
+    "!public/app.js",
+    "!public/live.js",
+    "!public/capture.js",
+    "!public/icons.js",
+    "!public/vision_bundle.mjs",
+    "!public/mp4-muxer.mjs",
+    "!public/meshopt_decoder.module.js",
+    "!public/lucide-LICENSE",
+    "!public/mediapipe-LICENSE",
+    "!public/mp4-muxer-LICENSE",
+    "!public/meshoptimizer-LICENSE",
+    "tools/rig.mjs",
+    "tools/pack-glb.mjs",
+    "THIRD-PARTY.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "start": "node tools/serve.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "peerDependencies": {
+    "three": ">=0.187.0"
+  },
+  "devDependencies": {
+    "meshoptimizer": "^0.25.0",
+    "three": "^0.187.0"
+  },
+  "keywords": [
+    "three",
+    "threejs",
+    "hand",
+    "sdf",
+    "rig",
+    "gltf",
+    "procedural",
+    "character"
+  ]
+}

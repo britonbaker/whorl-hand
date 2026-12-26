@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skin study</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#101113;color:#fff;font:14px/1.35 system-ui,sans-serif}
+main,canvas{position:absolute;inset:0;width:100%;height:100%}
+canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header{position:absolute;inset:0 0 auto;padding:22px 24px 56px;background:linear-gradient(#0a0b0dd6,transparent);display:flex;align-items:center;gap:12px;pointer-events:none}
+strong{letter-spacing:-.04em;font-size:19px}span{opacity:.72}
+output{margin-left:auto;color:#cee9dd;font-variant-numeric:tabular-nums}
+footer{position:absolute;bottom:0;left:0;right:0;display:grid;justify-items:center;gap:12px;padding:50px 10px 26px;background:linear-gradient(transparent,#090a0de0);pointer-events:none}
+nav,label{pointer-events:auto;display:flex;align-items:center;background:#141519e6;border:1px solid #ffffff28;backdrop-filter:blur(10px);border-radius:32px;padding:4px}
+button{cursor:pointer;color:#ddd;background:transparent;font:inherit;font-weight:550;border:none;padding:10px 16px;border-radius:24px}
+button[aria-pressed=true]{background:#eef0ef;color:#111}
+label{padding:11px 18px;gap:14px;width:min(340px,94vw)}input{min-width:0;accent-color:#b6e6d1;flex:1;min-width:60px}
+@media(max-width:620px){nav{display:grid;grid-template-columns:repeat(3,1fr);border-radius:24px;width:min(340px,94vw)}button{font-size:13px;padding:10px}header{padding:16px 14px 45px}header span{display:none}}
+#sheet{width:min(340px,94vw);display:flex;align-items:center;gap:8px;pointer-events:auto}
+#sheet[hidden]{display:none}
+#sheet label{flex:1;min-width:0;gap:9px;padding-inline:14px}
+#sheet input{min-width:0;width:45px}
+#amount{font-variant-numeric:tabular-nums;min-width:38px;text-align:right;opacity:.94}
+#replay{pointer-events:auto}
+#clay,#replay{border:1px solid #ffffff28;background:#141519e6}
+#clay[aria-pressed=true]{background:#eef0ef}
+</style>
+<script type="importmap">{"imports":{"three":"../public/three.module.js"}}</script>
+<main><canvas aria-label="Drag to orbit the hand or scroll to zoom"></canvas></main>
+<header><strong>Hand Studio</strong><span>Three.js material study</span><output>Loading hand…</output></header>
+<footer>
+ <label><span>Compression</span><input aria-label="Adjust material" type="range" min="0" max="100" value="78"></label>
+ <button id="replay">Press &amp; release · ¼ speed</button>
+ <div id="sheet" hidden>
+  <label>Skin slack<input id="slack" type="range" aria-label="Skin slack" min="65" max="140" value="100"><span id="amount">100%</span></label>
+  <button id="clay" aria-pressed="false">Clay</button>
+ </div>
+ <nav aria-label="View">
+  <button aria-pressed="true">Pressure</button><button>Knuckles</button><button>Hair</button><button>Cuticle</button><button>Folds</button><button>Backlight</button>
+ </nav>
+</footer>
+<script type="module" src="./study.js"></script>
+</html>
+

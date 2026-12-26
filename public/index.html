@@ -1,0 +1,378 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hand Studio</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="ui.css">
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body class="welcome" data-mode="studio">
+<header>
+ <div class="brand"><img src="mark.svg" alt="">Hand Studio</div>
+ <nav class="seg" aria-label="Workspace"><button data-mode="studio" aria-pressed="true">Mockup</button><button data-mode="hands">My hands</button></nav>
+ <div class="row end">
+  <button class="plain headerScan" data-icon="scan" data-scan="both">Scan hands</button>
+  <button class="plain" id="live" data-icon="hand" title="Move your hand live with the camera">Live</button>
+  <button id="files" data-icon="folder" title="Save or open a scene" aria-label="Scene files"></button>
+  <button id="export" class="primary" data-icon="download">Export</button>
+ </div>
+</header>
+<main>
+ <section id="startHere" aria-labelledby="startTitle">
+  <div class="brand"><img src="mark.svg" alt="">Hand Studio</div>
+  <div id="pitch">
+   <h1 id="startTitle">Your hands, <br>in 3D.</h1>
+   <p>Scan both hands and see them hold a phone. Add your design, then tap, swipe, or tilt it.</p>
+   <div class="startActions">
+    <button class="primary" id="startScan" data-icon="scan" disabled>Scan my hands</button>
+    <button id="tryDemo" disabled>Try the demo</button>
+   </div>
+   <p id="localNote">Your photos stay on this device.</p>
+  </div>
+  <span id="homeStatus" role="status">Preparing the 3D model…</span>
+ </section>
+ <section id="viewport" aria-label="3D preview">
+  <canvas id="stage" tabindex="0" aria-label="3D scene. Drag to orbit, scroll to zoom, right drag to pan. Press H for a clean view, R to reset the camera."></canvas>
+  <div class="hud">
+   <button id="clean" title="Hide controls · H" aria-label="Hide controls" data-icon="maximize"></button>
+   <button id="resetCamera" title="Reset camera · R" aria-label="Reset camera" data-icon="rotate-ccw"></button>
+   <button id="wire" title="Show mesh · W" aria-label="Wireframe" data-icon="box"></button>
+   <button id="reel" title="Play the 16-second reel" data-icon="film">Reel</button>
+  </div>
+  <select id="format" aria-label="Composition aspect ratio" title="Composition and export aspect ratio">
+   <option value="free">Free frame</option>
+   <option value="1/1">1 : 1</option>
+   <option value="4/5">4 : 5</option>
+   <option value="2/3">2 : 3</option>
+   <option value="9/16">9 : 16</option>
+   <option value="16/9">16 : 9</option>
+  </select>
+  <div id="reveal" hidden><input id="wipe" type="range" min="0" max="100" value="50" aria-label="Wireframe split"></div>
+  <div id="viewtools">
+   <div class="pill row" id="views" aria-label="Camera angles"></div>
+   <button id="play" class="pill studio" data-icon="play" aria-label="Play motion" title="Play motion · Space"></button>
+  </div>
+  <div id="poseLimit" role="status"></div>
+  <div id="tip" role="status"></div>
+  <div id="driveBar"><span id="driveText">Drag to tilt</span><button class="primary" id="endDrive">Done</button></div>
+  <div id="busy" role="status"><img src="mark.svg" alt=""><span>Preparing the studio…</span></div>
+ </section>
+ <aside>
+ <div class="studio">
+  <div class="toolstrip">
+   <button data-panel="grip" data-icon="hand">Grip</button>
+   <button data-panel="device" data-icon="smartphone">Device</button>
+   <button data-panel="look" data-icon="sun">Light</button>
+   <button data-panel="motion" data-icon="activity">Motion</button>
+  </div>
+  <div id="grip" class="panel">
+   <div class="section">
+    <h2>Holding hand</h2>
+    <div class="seg stretch"><button data-side="left">Left</button><button data-side="right">Right</button><button id="pairGrip">Both</button></div>
+    <div class="seg stretch poses" id="portraitGrips">
+     <button data-grip="classic"><img src="classic.webp" alt="">Side grip</button>
+     <button data-grip="reach"><img src="reach.webp" alt="">Thumb reach</button>
+    </div>
+    <button class="wide bright" id="match" data-icon="scan">Match my grip</button>
+    <div class="row" id="fitted" hidden><small id="fitLabel"></small><button class="link" id="clearMatch">Remove fit</button></div>
+    <div id="gripSliders"></div>
+    <div id="squeeze"></div>
+    <small id="gripContact" title="Estimated pressed fingertip area at the resting grip"></small>
+    <details id="loadControls">
+     <summary>Hold physics</summary>
+     <div id="phoneLoad"></div>
+     <div id="steadiness"></div>
+     <p id="loadStatus" class="hint"></p>
+     <p class="hint">Lower friction makes the case more slippery. The hand compensates by tightening its grip.</p>
+    </details>
+    <div id="pairControls" class="stack" hidden>
+     <h2>Landscape grip</h2>
+     <p>Both hands hold the short ends of the phone. Load a landscape image or recording to fill the display.</p>
+     <div id="thumbSliders"></div>
+    </div>
+   <p id="reachNote" hidden>The thumb rests on the display. The other fingers follow the back of the phone.</p>
+   </div>
+   <div class="section" id="touchBlock">
+    <div class="row"><h2 id="touchTitle">Touch hand</h2><button class="switch" id="touch" role="switch" aria-label="Add the second hand"></button></div>
+    <div id="contact">
+     <button id="pin" data-icon="crosshair" class="wide">Place fingertip</button>
+     <div class="row studyControls">
+      <button id="nailStudy">Nail close-up</button>
+      <button id="pressStudy">Release</button>
+     </div>
+     <div id="pinSliders"></div>
+     <p id="pinHint">Choose a spot on the glass or drag the fingertip to move it.</p>
+    </div>
+   </div>
+   <div class="section">
+    <div class="row"><h2>Hand profiles</h2><button class="link" id="editHands">Edit</button></div>
+    <div class="profileRow" id="profiles"></div>
+    <button class="wide" data-scan="both" data-icon="scan">Scan both hands</button>
+   </div>
+  </div>
+  <div id="device" class="panel" hidden>
+   <div class="section">
+    <h2>Screen artwork</h2>
+    <button id="art" class="drop"><canvas id="thumb" width="84" height="172"></canvas><span><strong id="artName">Replace screen</strong><small>Drop an image or video</small></span><i data-icon="upload"></i></button>
+    <div class="row" id="mediaOptions"><button class="link" id="videoPlay" hidden>Pause video</button><button class="link" id="restore">Restore wallpaper</button></div>
+    <div class="seg stretch"><button data-fit="cover">Fill</button><button data-fit="contain">Fit</button></div>
+    <div id="actionArt" class="stack">
+     <h2>After tap or swipe</h2>
+     <button id="addNext" data-icon="image-plus">Add second screen</button>
+     <div class="row" id="nextRow"><small id="nextName">Breathe · Example</small><button class="link" id="removeNext">Remove</button></div>
+     <button id="tryMotion" data-icon="play">Preview interaction</button>
+    </div>
+    <div class="row"><span>Front camera</span><button class="switch" id="island" role="switch" aria-label="Front camera"></button></div>
+   </div>
+   <div class="section">
+    <h2>Phone size</h2>
+    <div class="seg stretch"><button data-size="compact">Small</button><button data-size="regular">Regular</button><button data-size="large">Large</button></div>
+    <div id="dimensions"></div>
+    <h2>Finish</h2><div class="palette" id="finishes"></div>
+    <p>Grips adapt to the phone envelope. Check the edge and back before exporting.</p>
+   </div>
+  </div>
+  <div id="look" class="panel" hidden>
+   <div class="section">
+    <h2>Studio lighting</h2>
+    <div class="seg stretch"><button data-light="soft">Soft</button><button data-light="rim">Rim</button><button data-light="low">Low key</button></div>
+    <div id="lights"></div>
+   </div>
+   <div class="section">
+    <h2>Backdrop</h2><div id="backdrops" class="palette"></div>
+    <div id="armFade"></div>
+    <button class="wide" id="frameAll" data-icon="scan">Frame full grip</button>
+    <p>The wrists fade into the backdrop. Export a transparent PNG to keep the fade over any color.</p>
+   </div>
+   <div class="section"><h2>Camera</h2>
+    <div class="seg stretch" id="lenses"><button data-lens="38">35 mm</button><button data-lens="27">50 mm</button><button data-lens="19">72 mm</button><button data-lens="15">90 mm</button></div>
+    <div id="focal"></div><p>Lens presets use a 24 mm frame height. Longer lenses soften perspective while keeping the center framed.</p><p>Drag to orbit, scroll to zoom, right-drag to pan. On touch screens, use two fingers to pan and zoom.</p>
+    <button class="wide" id="resetLight" data-icon="rotate-ccw">Reset lighting</button>
+   </div>
+  </div>
+  <div id="motion" class="panel" hidden>
+   <div class="section">
+    <h2>Live control</h2>
+    <button id="drive" class="wide bright" data-icon="rotate-3d">Move phone</button>
+    <p>Drag to tilt, or press a button on a connected gamepad. The wrists follow your grip.</p>
+   </div>
+   <div class="section">
+    <h2>Movement</h2>
+    <div class="stack">
+     <button data-motion="Tap" data-icon="pointer">Tap</button>
+     <button data-motion="Swipe" data-icon="move-up">Swipe up</button>
+     <button data-motion="Thumbs" data-icon="hand">Alternate thumbs</button>
+     <button data-motion="Orbit" data-icon="orbit">Camera orbit</button>
+     <button data-motion="Reveal" data-icon="box">Mesh reveal</button>
+     <button data-motion="Turn" data-icon="rotate-3d">Full turn</button>
+    </div>
+    <div id="timing"></div>
+    <button class="primary wide" id="preview" data-icon="play">Play loop</button>
+    <p id="motionHelp"></p>
+   </div>
+   <div class="section">
+    <h2>Screen recording</h2>
+    <button class="wide" id="movie" data-icon="film">Load a video</button>
+    <p>Video plays silently on the display. Finger movements are staged separately. Export records the 3D composition.</p>
+   </div>
+  </div>
+  <div class="stickyAction"><button id="replace" data-icon="image-plus" class="wide bright">Replace screen</button></div>
+ </div>
+ <div class="hands" id="handEditor">
+  <div class="section">
+   <div class="row"><h2>My hands</h2><button class="link" data-scan="both">Scan pair</button></div>
+   <div class="seg stretch"><button data-selected="left">Left</button><button data-selected="both">Pair</button><button data-selected="right">Right</button></div>
+   <p id="handInfo"></p>
+   <button id="scanOne" class="wide bright" data-icon="scan"></button>
+   <div class="seg stretch"><button data-pose="palm">Open</button><button data-pose="relax">Rest</button><button data-pose="point">Point</button><button data-pose="curl">Curl</button></div>
+   <label class="row boneToggle">Show finger bones<input type="checkbox" id="showBones"></label>
+   <details id="bendControls"><summary>Pose individual fingers</summary>
+    <div id="bends"></div>
+    <div class="row"><label for="motorDigit">Muscle drive</label><select id="motorDigit">
+     <option>Thumb</option><option selected>Index</option><option>Middle</option><option>Ring</option><option>Little</option>
+    </select></div>
+    <div id="tendons"></div>
+    <p class="hint">Curl the finger first. Increase deep flexion to pull the tip in, or add extension to resist the curl.</p>
+    <div class="row"><label for="hinge">Fine tune</label><select id="hinge">
+     <option>Thumb tip</option><option selected>Index middle joint</option><option>Index tip</option>
+     <option>Middle finger joint</option><option>Middle fingertip</option><option>Ring middle joint</option>
+     <option>Ring tip</option><option>Little middle joint</option><option>Little tip</option>
+    </select></div>
+    <div id="trimJoint"></div>
+    <div class="row"><button id="resetBends" class="link">Straighten</button><button id="applyBends" class="link">Use custom pose</button></div>
+   </details>
+  </div>
+  <div id="individual">
+   <div class="section" id="creatureBlock">
+    <div class="row"><h2>Hand type</h2><button class="link" id="saveShape">Save shape</button></div>
+    <div id="kinds" class="seg stretch" aria-label="Hand type"></div>
+    <div id="creatureControls" class="section" style="padding:0;border:0" hidden>
+     <div class="row"><span>Fingers</span><div id="count" class="seg stretch" aria-label="Number of fingers" style="flex:1"></div></div>
+     <label class="row boneToggle">Thumb<input type="checkbox" id="hasThumb"></label>
+     <div id="creature"></div>
+     <div class="row"><span>Tips</span><div id="tips" class="seg stretch" aria-label="Fingertip" style="flex:1"></div></div>
+     <div id="claw"></div>
+     <p>Claw sizes are shares of the finger they grow on. Made for open to loosely curled hands, not fists.</p>
+    </div>
+   </div>
+   <div class="section"><h2>Skin</h2><div id="tones" class="palette"></div>
+    <div id="complexion"></div><p id="sampleInfo" hidden></p>
+    <details id="bloodControls"><summary>Blood flow &amp; tissue</summary>
+     <div id="vascular"></div>
+     <p>Try a curl to see pressure over the knuckles. Refill time controls how fast color returns.</p>
+    </details>
+    <details id="hairControls"><summary>Fine hair</summary>
+     <div id="fibers"></div>
+     <p>Rotate to the back of the hand to see individual strands.</p>
+    </details>
+    <h2>Skin folds</h2><div id="creases"></div>
+    <p id="creaseInfo"></p>
+    <h2>Nails</h2><div id="polish" class="palette"></div>
+    <div id="nailLength"></div>
+    <details id="plateControls"><summary>Nail plate &amp; cuticles</summary><div id="keratin"></div></details>
+    <button class="link" id="resetLayers">Reset skin, hair and nail response</button>
+   </div>
+   <div class="section">
+    <div class="row"><h2>Proportions</h2><button class="link" id="resetHand">Reset hand</button></div>
+    <p>Set wrist crease to middle fingertip length for approximate scale. Depth is manual.</p>
+    <div id="shape"></div>
+    <details id="fieldControls"><summary>Soft tissue &amp; nail shape</summary>
+     <div id="cuts" class="seg stretch" aria-label="Hand cross section">
+      <button value="palm" aria-pressed="false">Palm</button><button value="base" aria-pressed="true">Knuckles</button><button value="tip" aria-pressed="false">Nail bed</button>
+     </div>
+     <canvas id="fieldCut" width="480" height="240" aria-label="Cross section through the generated hand"></canvas>
+     <div class="sectionKey"><span>Epidermis</span><span>Dermis</span><span>Fat pad</span><span>Deep tissue</span><span>Bone</span><span>Nail</span></div>
+     <div id="padStudy" hidden>
+      <div class="row"><label for="padDigit">Fingertip</label><select id="padDigit" aria-label="Inspect finger"><option>Thumb</option><option>Index</option><option selected>Middle</option><option>Ring</option><option>Little</option></select></div>
+      <canvas id="printChart" width="420" height="184" aria-label="Synthetic ridge height on the selected fingertip"></canvas>
+      <p id="printInfo"></p>
+      <div class="row"><label for="testLoad">Test press</label><output for="testLoad" id="testDepth">0.00 mm</output></div>
+      <input type="range" min="0" max="1" step=".05" value="0" id="testLoad" aria-label="Section indentation">
+      <small id="layerDepth"></small>
+     </div>
+     <div id="tissueMap" class="seg stretch" aria-label="Surface view">
+      <button value="0" aria-pressed="true">Skin</button><button value="1" aria-pressed="false">Thickness</button><button value="2" aria-pressed="false">Mobility</button><button value="3" aria-pressed="false">Volume</button>
+     </div>
+     <div id="regionKey" hidden><div class="row"><span></span><span></span></div><small></small></div>
+     <div id="volumePanel" hidden>
+      <div class="row"><label for="volumeCut">Slice depth</label><output for="volumeCut" id="sliceDepth">0 mm</output></div>
+      <input id="volumeCut" type="range" min="-20" max="20" step="0.5" value="0">
+     </div>
+     <div id="tissueSize"></div>
+     <div class="row"><small id="fieldInfo"></small><button id="resetField" class="link">Reset</button></div>
+    </details>
+    <details><summary>Finger length</summary><div id="digits"></div></details>
+    <details><summary>Finger width</summary><div id="girth"></div></details>
+    <p>Each fingertip has its own synthetic ridge pattern, solved on the curved template. Scans don’t copy fingerprints.</p>
+   </div>
+  </div>
+  <div class="section" id="pairInfo">
+   <h2>Two separate profiles</h2><p>Choose Left or Right to edit proportions, skin and nails. Scans estimate shape from photos. The poses come from the hand rig.</p>
+   <button data-pose="custom">Show custom poses</button>
+  </div>
+  <div class="stickyAction"><button id="useHands" class="primary wide" data-icon="smartphone">Use in mockup</button></div>
+ </div>
+ </aside>
+</main>
+<input type="file" hidden id="media" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime">
+<input type="file" hidden id="sceneFile" accept=".json,application/json">
+<input type="file" hidden id="nextFile" accept="image/png,image/jpeg,image/webp">
+<dialog id="gripScan" aria-labelledby="gripTitle">
+ <div id="reference"><canvas id="backPhoto" width="900" height="900" aria-label="Mark the phone corners and visible nails"></canvas></div>
+ <div class="scanText">
+  <div class="row"><small id="gripStep">Grip study</small><button id="closeMatch" class="plain" aria-label="Close grip study" data-icon="x"></button></div>
+  <h1 id="gripTitle">Match my grip</h1>
+  <div class="seg stretch" id="matchSide"><button id="fitLeft">Left hand</button><button id="fitRight">Right hand</button></div>
+  <p id="gripHelp"></p>
+  <div id="chooseGrip" class="stack">
+   <button id="getPhoto" class="wide primary" data-icon="image">Choose grip photo</button>
+   <input type="file" hidden accept="image/*" id="referenceFile">
+   <button id="shootGrip" class="wide" data-icon="camera">Take a photo</button>
+   <input type="file" hidden accept="image/*" capture="environment" id="referenceCamera">
+   <button id="sampleGrip" class="link">Try the example</button>
+  </div>
+  <div id="pinControls" class="stack" hidden>
+   <div id="matchMarks"></div>
+   <div class="row" id="pinOptions"><button id="previousMark" class="link">Previous</button><button id="skipMark" class="link">Skip hidden nail</button></div>
+  </div>
+  <p id="fitNotice" role="status"></p>
+  <div id="fitReview" class="stack" hidden>
+   <div class="seg stretch"><button id="oldFit">Original grip</button><button id="newFit">Matched grip</button></div>
+   <label class="row">Outline<input type="range" aria-label="Grip outline" min="0" max="100" value="90" id="alphaFit"></label>
+   <button class="link" id="editPins">Edit marks</button>
+  </div>
+  <button class="primary wide" id="nextFit" hidden>Next</button>
+  <button class="link" id="newPhoto" hidden>Choose another photo</button>
+  <p class="privacy">The picture stays on this device. Only grip adjustments go into the scene.</p>
+ </div>
+</dialog>
+<dialog id="scan">
+ <div class="scanFrame"><canvas id="capture" width="660" height="700"></canvas></div>
+ <div class="scanText">
+  <div class="row"><small id="scanStep"></small><button id="scanClose" class="plain" aria-label="Close capture" data-icon="x"></button></div>
+  <h1 id="scanTitle"></h1>
+  <p id="scanHelp"></p>
+  <p id="feedback" role="status"></p>
+  <div class="stack ready">
+   <button class="wide primary" id="camButton" data-icon="camera">Use camera</button>
+   <button class="wide" id="pick" data-icon="image">Choose photo</button>
+   <input type="file" hidden id="upload" accept="image/*">
+  </div>
+  <button class="wide live" id="cancelCamera">Stop camera</button>
+  <div class="row before"><button id="mirror" data-icon="flip-horizontal-2">Mirror</button><button class="link" id="skipBack">Skip back</button></div>
+  <div class="stack review">
+   <div class="seg stretch"><button id="joints">Joints</button><button id="trace">Folds</button><button id="compare">Compare</button><button id="measure">Scale</button></div>
+   <div id="traceTools" class="stack" hidden>
+    <div class="seg stretch"><button id="mapPalm" aria-pressed="true">Palm</button><button id="mapDigits" aria-pressed="false">Finger joints</button></div>
+    <div class="row" id="palmEdit"><button id="traceDraw" aria-pressed="true">Draw</button><button id="traceErase" aria-pressed="false">Erase</button><button id="traceUndo" class="link">Undo</button><button id="traceReset" class="link">Reset</button></div>
+    <label class="row">Overlay<input id="overlay" type="range" min="0" max="100" value="85" aria-label="Fold overlay"></label>
+    <label><input type="checkbox" id="keepLines" checked> Use visible folds in the 3D hand</label>
+   </div>
+   <div id="calibrate" class="stack" hidden>
+    <label class="row">Reference length <span><input type="number" id="known" min="10" max="300" step="0.1" value="100"> mm</span></label>
+    <button id="applyScale" class="wide">Apply scale</button>
+   </div>
+   <div class="row" id="reviewInfo"><span id="resultSize"></span><button class="link" id="undoPoints" hidden>Reset joints</button></div>
+   <div id="divider" hidden><label class="row">Photo <span>3D estimate</span></label><input id="split" aria-label="Photo and estimate split" type="range" value="50" min="0" max="100"></div>
+   <label><input type="checkbox" id="useTone"> Use skin tone and color variation <i id="sample"></i></label>
+   <button class="primary wide" id="acceptPhoto"></button>
+   <button class="wide" id="addBack">Add back view</button>
+   <button class="link" id="retake">Retake</button>
+  </div>
+  <p class="privacy">Your photos are used on this device and discarded after review. The fit is an estimate.</p>
+ </div>
+</dialog>
+<dialog id="showcase" aria-label="Reel preview">
+ <div class="row"><h2>Reel preview</h2><button data-close aria-label="Close reel" data-icon="x" class="plain"></button></div>
+ <canvas id="filmFrame" width="720" height="1080" aria-label="Six shots of the hands and device"></canvas>
+ <div class="row"><button id="filmPlay" data-icon="pause" aria-label="Pause reel"></button>
+  <input id="filmTime" aria-label="Reel position" type="range" min="0" max="16" step="0.01" value="0">
+  <output id="timecode">0:00</output><small>/ 0:16</small>
+ </div>
+ <div class="row"><label><input id="filmTitles" type="checkbox" checked> Shot labels</label>
+  <button id="filmExport" class="primary" data-icon="download">Export MP4</button></div>
+</dialog>
+<dialog id="project" class="small">
+ <div class="row"><h1>Scene files</h1><button data-close class="plain" aria-label="Close" data-icon="x"></button></div>
+ <p>Save both profiles, any sampled color variations, crease paths, grip adjustments, camera and device settings locally. Original photos and screen media are excluded.</p>
+ <div class="stack">
+  <button id="saveScene" class="primary" data-icon="download">Save scene</button>
+  <button id="loadScene" data-icon="folder-open">Open scene</button>
+  <button id="resetScene" class="plain" data-icon="rotate-ccw">New scene</button>
+ </div>
+</dialog>
+<dialog id="output" class="small">
+ <div class="row"><h1>Export</h1><button data-close class="plain" aria-label="Close" data-icon="x"></button></div>
+ <div class="seg stretch"><button data-out="png">PNG</button><button data-out="clip">Loop</button><button data-out="reel">Reel</button><button data-out="glb">3D model</button></div>
+ <label class="row" id="reelLabels">Include shot labels<input type="checkbox" id="labels" checked></label>
+ <div id="imageOpts">
+  <label>Long edge<select id="res"><option>1080</option><option selected>2048</option><option>3840</option></select></label>
+  <label>Transparent background<input type="checkbox" id="alpha"></label>
+ </div>
+ <p id="outNote"></p>
+ <p id="exportStatus" role="status"></p>
+ <button class="wide primary" id="download" data-icon="download">Download PNG</button>
+</dialog>
+<script type="module" src="app.js"></script></body></html>
+
