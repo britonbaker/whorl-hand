@@ -78,7 +78,8 @@ export function section(hand){
     document.getElementById('printInfo').textContent='Synthetic '+print.family+' · '+print.median.toFixed(3)+' mm median pitch'
     const img=document.getElementById('printChart'),ctx=img.getContext('2d'),tile=ctx.createImageData(img.width,img.height)
     for(let y=0;y<img.height;y++)for(let x=0;x<img.width;x++){
-     const row=Math.floor(digit/3)*640+478-y,col=digit%3*560+70+x
+     const scale=atlas.width/1680
+     const row=(Math.floor(digit/3)*640+478-y)*scale,col=(digit%3*560+70+x)*scale
      const m=atlas.data[row*atlas.width+col]/255,t=4*(x+y*img.width)
      tile.data[t]=32+204*m;tile.data[t+1]=31+162*m;tile.data[t+2]=34+135*m;tile.data[t+3]=255
     }
@@ -90,4 +91,3 @@ export function section(hand){
   g.font='16px system-ui';g.fillText(length+' mm',12,h-15)
  })
 }
-

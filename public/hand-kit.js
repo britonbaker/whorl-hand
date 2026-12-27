@@ -8,6 +8,8 @@ import {signedDistance} from './distance.js'
 import {anatomy} from './field-rig.js'
 import {creature} from './creature.js'
 export {tissueControls,anatomy} from './field-rig.js'
+export {proportions,shapes,colors,blendShape,formProfile} from './proportions.js'
+export {skinControls,skinDetails,skinForAge} from './skin-age.js'
 import {boneDistance} from './bone-field.js'
 // Three.js host API. Shared runtime, including the mesh and shader modules,
 // is resolved relative to this file. Units are millimetres and seconds.
@@ -59,6 +61,14 @@ function array(v,n,a,b){
 export async function createHand({side='right',profile={},pose='palm',options={},progress,pitch}={}){
  if(!['left','right'].includes(side))throw Error('Unknown hand')
  const p={...blank(),...structuredClone(profile),biology:biology(profile.biology)}
+ if(p.coreDensity!=null){
+  check(p.coreDensity,1,1.3)
+  p.print??='W-0032'
+ }
+ if(p.ridgeSpacing!=null){
+  check(p.ridgeSpacing,.7,2.5)
+  p.print??='W-0032'
+ }
  p.anatomy=anatomy(p.anatomy);p.scanShape=readShape(p.scanShape)
  p.creature=creature(p.creature)
  // A creature may go far outside human proportions.
@@ -67,9 +77,10 @@ export async function createHand({side='right',profile={},pose='palm',options={}
  check(p.wrist,.86-wild,1.15+2*wild);check(p.trim,-1.2,1.5)
  p.digits=array(p.digits,5,.8-wild/2,1.2+4*wild);p.girth=array(p.girth,5,.84-wild,1.16+3*wild)
  await loadHands(progress)
- const root=new Group(),mesh=newHand(),layer=attachLayers(mesh)
+ const root=new Group(),mesh=newHand(p.print?2:1),layer=attachLayers(mesh)
  if(pitch)mesh.userData.pitch=pitch
  root.add(mesh);mesh.name=side+' hand'
+ let prints
  let active='',gone=false,currentOptions={},holding=null,intensity=0,holdOffset=null
  const live=()=>{if(gone)throw Error('Disposed hand')}
  function setPose(name,args={}){
@@ -136,12 +147,39 @@ export async function createHand({side='right',profile={},pose='palm',options={}
   for(const m of mesh.material)m.dispose()
   root.remove(mesh)
  }
- try{setPose(pose,options);update(Infinity)}catch(e){dispose();throw e}
+ try{
+  let fitting
+  if(p.print){
+   prints=await import('./print-fit.js')
+   fitting=prints.fitPrint(mesh,layout(p,side,'palm'),p.print)
+   // setPose can fail synchronously while the workers are running.
+   fitting.catch(()=>{})
+  }
+  setPose(pose,options)
+  update(Infinity)
+  if(fitting)await fitting
+ }catch(e){dispose();throw e}
  return {root,mesh,setPose,press,setMaterial,update,dispose,
   get anatomy(){return {...p.anatomy}},
   layersAt(index){live();return sampleLayers(mesh.geometry,index)},
   volume(){live();return volumeState(mesh.geometry)},
   get ridges(){return structuredClone(mesh.userData.ridges)},
+  async printReady(){live();await prints?.printReady(mesh)},
+  // A different spacing grows new ridges on the current hand. No
+  // geometry or contacts change. null restores the print ID's spacing.
+  async setRidgeSpacing(value){
+   live()
+   if(!prints)throw Error('Choose a Whorl print to adjust ridge spacing')
+   const spacing=value==null?undefined:check(value,.7,2.5)
+   p.ridgeSpacing=spacing
+   await prints.fitPrint(mesh,layout(p,side,'palm'),p.print)
+  },
+  async setCoreDensity(value){
+   live()
+   if(!prints)throw Error('Choose a Whorl print to adjust core density')
+   p.coreDensity=value==null?undefined:check(value,1,1.3)
+   await prints.fitPrint(mesh,layout(p,side,'palm'),p.print)
+  },
   skinSlip(index){
    live()
    const v=mesh.geometry.userData.tissue.glide
@@ -164,7 +202,11 @@ export async function createHand({side='right',profile={},pose='palm',options={}
    const prev=p.anatomy
    anatomy(patch)
    p.anatomy=anatomy({...prev,...patch})
-   try{return setPose(active,currentOptions)}
+   try{
+    const limited=setPose(active,currentOptions)
+    if(prints)prints.fitPrint(mesh,layout(p,side,'palm'),p.print)
+    return limited
+   }
    catch(e){p.anatomy=prev;setPose(active,currentOptions);throw e}
   },
   signedDistance(point){live();return signedDistance(mesh.geometry,point)},
@@ -182,4 +224,3 @@ export async function createHand({side='right',profile={},pose='palm',options={}
   },
   get parameters(){return {...p.biology}},get bones(){return layer.blood.bones},get limits(){return mesh.userData.poseLimited}}
 }
-

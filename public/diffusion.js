@@ -26,7 +26,9 @@ float occlusionAt(vec2 at,float depth,float support){
 float linearZ(float depth){
  return cameraData.z*cameraData.w/(cameraData.w-depth*(cameraData.w-cameraData.z));
 }
-float depthMM(vec2 uv){return linearZ(texture2D(lightDepth,uv).r);}
+// These render targets have a single level. Sampling level zero also
+// avoids undefined implicit derivatives inside the gated diffusion loop.
+float depthMM(vec2 uv){return linearZ(textureLod(lightDepth,uv,0.).r);}
 float sameSkin(float tag){
  return 1.-smoothstep(.014,.048,abs(tag-handID));
 }
@@ -37,7 +39,7 @@ void collectLight(vec2 uv,vec3 stepMM,vec3 N,float radius,vec3 weight,inout vec3
  float z=vViewPosition.z;
  vec2 stepXY=stepMM.xy-vViewPosition.xy*(stepMM.z/z);
  vec2 at=uv+vec2(cameraData.x/cameraData.y,1.)*stepXY*lensScale/max(.01,z-stepMM.z);
- vec4 ray=texture2D(lightField,at);
+ vec4 ray=textureLod(lightField,at,0.);
  float depth=depthMM(at);
  float dist=depth-z+stepMM.z;
  float tilt=abs(dot(normalize(vViewPosition),N));
@@ -54,8 +56,8 @@ void collectLight(vec2 uv,vec3 stepMM,vec3 N,float radius,vec3 weight,inout vec3
 // and belong to this very hand. A device rejects the ray. A far-side
 // nail admits a slightly filtered contribution from the light field.
 vec3 throughTissue(vec2 uv,vec3 albedo,float dark,float frontCos){
- vec4 back=texture2D(exitLight,uv);
- float rayDepth=linearZ(texture2D(exitDepth,uv).r)-vViewPosition.z;
+ vec4 back=textureLod(exitLight,uv,0.);
+ float rayDepth=linearZ(textureLod(exitDepth,uv,0.).r)-vViewPosition.z;
  float mm=max(0.,rayDepth)*length(vViewPosition)/vViewPosition.z;
  float gate=sameSkin(back.a)*smoothstep(.27,1.4,mm)*(1.-smoothstep(14.,23.,mm));
  float blood=clamp(bio_perfusion*(1.-.71*flowV.x)+.32*flowV.y,0.,1.7);
@@ -69,8 +71,8 @@ vec3 throughTissue(vec2 uv,vec3 albedo,float dark,float frontCos){
  vec2 dir=vec2(.95106,.30902);
  for(int k=0;k<7;k++){
   vec2 at=uv+radius*dir*(.55+.135*float(k));
-  vec4 tap=texture2D(exitLight,at);
-  float separation=abs(rayDepth+vViewPosition.z-linearZ(texture2D(exitDepth,at).r));
+  vec4 tap=textureLod(exitLight,at,0.);
+  float separation=abs(rayDepth+vViewPosition.z-linearZ(textureLod(exitDepth,at,0.).r));
   float weight=sameSkin(tap.a)*(1.-smoothstep(1.,4.,separation));
   incoming+=weight*tap.rgb;
   total+=weight;
@@ -84,7 +86,7 @@ vec3 throughTissue(vec2 uv,vec3 albedo,float dark,float frontCos){
 vec3 diffuseSkin(vec3 original,vec3 albedo,float roughDetail,float dark){
  if(lensScale<=0.)return original;
  vec2 uv=gl_FragCoord.xy*cameraData.xy;
- vec4 middle=texture2D(lightField,uv);
+ vec4 middle=textureLod(lightField,uv,0.);
  if(sameSkin(middle.a)<.5)return original;
  vec3 N=normalize(vNormal);
  float incidence=clamp(dot(normalize(vViewPosition),N),0.,1.);
@@ -215,4 +217,3 @@ export function createDiffusion(renderer,scene,camera,hands){
  }
  return draw
 }
-

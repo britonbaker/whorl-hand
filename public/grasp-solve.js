@@ -71,8 +71,11 @@ export function graspSolve(chain,top,field,R,d,motor,state){
 // A simultaneous clearance pass over opposing capsule samples. Distribute
 // the correction between the two MCP pivots using their rotational leverage.
 // A translation of a tip or a stretched phalanx would break the rig.
-export function separate(chains,tops,widths,scale,pads,motor,field,passes=14){
- const start=chains.map(c=>c.nodes.at(-1).clone())
+export function separate(chains,tops,widths,scale,pads,motor,field,passes=14,thumbOnly=false){
+ // A free hand needs joint separation too, but has no device field,
+ // contact forces or squeeze. Keep the same clearance samples.
+ const start=field&&chains.map(c=>c.nodes.at(-1).clone())
+ const gap=(field?1.75:1.5)*scale
  const samples=chains.map(({nodes},d)=>{
   const row=[]
   for(let k=0;k<nodes.length-1;k++)for(let i=k?1:4;i<=8;i++){
@@ -80,7 +83,7 @@ export function separate(chains,tops,widths,scale,pads,motor,field,passes=14){
    const radius=(j===0?9.05:j===1?8.57-1.05*t:(7.46-.81*t)*pads)*widths[d]
    const point=nodes[k].clone().lerp(nodes[k+1],t)
    // Reserve extra lateral volume where squeezing flattens the pad.
-   const compression=clamp(0,1,(radius+2*scale-field(point.x,point.y,point.z))/(3*scale))
+   const compression=field?clamp(0,1,(radius+2*scale-field(point.x,point.y,point.z))/(3*scale)):0
    row.push({point,radius:radius+.71*scale*compression})
   }
   return row
@@ -93,16 +96,18 @@ export function separate(chains,tops,widths,scale,pads,motor,field,passes=14){
  }
  for(let pass=0;pass<passes;pass++){
   let moved=false
-  for(let i=1;i<4;i++)for(let j=i+1;j<=4;j++){
+  for(let i=thumbOnly?0:1;i<(thumbOnly?1:4);i++)for(let j=i+1;j<=4;j++){
    let depth=0,u,v
    for(const a of samples[i])for(const b of samples[j]){
-    const excess=a.radius+b.radius+1.75*scale-a.point.distanceTo(b.point)
+    const excess=a.radius+b.radius+gap-a.point.distanceTo(b.point)
     if(excess>depth){depth=excess;u=a.point;v=b.point}
    }
    if(depth<.008*scale)continue
    const n=u.clone().sub(v).normalize()
    const a=u.clone().sub(chains[i].nodes[0]).cross(n)
    const b=v.clone().sub(chains[j].nodes[0]).cross(n)
+   // The thumb settles last. Keep the four seated fingers where they are.
+   if(thumbOnly)b.set(0,0,0)
    const lambda=depth/(a.lengthSq()+b.lengthSq()+.01)
    const left=Math.min(.022,lambda*a.length()),right=Math.min(.022,lambda*b.length())
    if(left)rotate(i,a.normalize(),left)
@@ -111,6 +116,7 @@ export function separate(chains,tops,widths,scale,pads,motor,field,passes=14){
   }
   if(!moved)break
  }
+ if(!field)return
  chains.forEach(({nodes},i)=>{
   const p=nodes.at(-1),c=motor.fingers[i].contact
   c.separationMM=start[i].distanceTo(p)

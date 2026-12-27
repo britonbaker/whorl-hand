@@ -393,7 +393,7 @@ export function sampleField(model,pitch){
  return {x0,y0,z0,nx,ny,nz,slice,N,f}
 }
 const inside=t=>Math.min(.995,Math.max(.005,t))
-export function contour(model,pitch,palmPatch=null){
+export function contour(model,pitch,palmPatch=null,refine=true){
  const {x0,y0,z0,nx,ny,nz,slice,N,f}=sampleField(model,pitch)
  const stride=[1,nx,slice],corner=[0,1,nx,1+nx,slice,slice+1,slice+nx,slice+nx+1]
  // Opposite body-diagonal tips can also touch at just one vertex even
@@ -469,6 +469,9 @@ export function contour(model,pitch,palmPatch=null){
    }
   }
  }
+ // A transient slider draft uses the same zero surface without the
+ // extra loops around folds, nail beds and traced palm lines.
+ if(!refine)return {points,faces,grid:[nx,ny,nz],pitch}
  const out=refineFolds(model,points,faces,palmPatch)
  if(EXACT&&!model.smooth&&!model.obstacle)settle(model,points)
  return {points,faces:out,grid:[nx,ny,nz],pitch}
@@ -620,4 +623,3 @@ function refineFolds(model,points,faces,palmPatch){
  }
  return out
 }
-

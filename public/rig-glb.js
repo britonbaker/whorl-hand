@@ -7,6 +7,19 @@ import {evaluate} from './rigged-hand.js'
 
 const MM=.001
 
+// Close the thumb last, let it go first. Delaying a whole wave used to
+// leave the thumb and little finger partway bent on the last frame.
+export function clipBends(s){
+ const phase=Math.min(s,1-s)
+ const wave=d=>{
+  const start=.028*d
+  const x=Math.max(0,Math.min(1,(phase-start)/(.483-start)))
+  return .5-.5*Math.cos(Math.PI*x)
+ }
+ const thumb=wave(4.5)
+ return [thumb,wave(0),wave(1),wave(2),wave(3),-.8*thumb]
+}
+
 export function writeRigGLB(baked,{forearm=102,name}={}){
  const {restMesh,skin,frames,rig,deltas}=baked
  const S=restMesh.matrix.clone(),Si=S.clone().invert()
@@ -123,9 +136,7 @@ export function writeRigGLB(baked,{forearm=102,name}={}){
  for(let k=0;k<keys;k++){
   const s=k/(keys-1),t=s*seconds
   times[k]=t
-  const wave=d=>{const x=Math.max(0,Math.min(1,(s-.04*d)/.92));return .5-.5*Math.cos(2*Math.PI*x)}
-  const bends=[wave(4.5),wave(0),wave(1),wave(2),wave(3)]
-  const {local:pose,weights:w}=evaluate(outRig,bends)
+  const {local:pose,weights:w}=evaluate(outRig,clipBends(s))
   pose.forEach((p,i)=>{translations[i].set(p.slice(0,3),3*k);rotations[i].set(p.slice(3,7),4*k)})
   morphWeights.set(w,k*rig.morphs.length)
  }

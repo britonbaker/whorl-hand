@@ -116,7 +116,7 @@ function capsule(p,a,b){
 // the digit the surface chart assigned it, then the weights diffuse over the
 // mesh graph so every joint gets a soft band. Bands never cross between two
 // digits that do not share skin. Four influences per vertex.
-export function skinWeights(g,c,frames,{passes=48,thenar=.6,heel=[-25,35],knuckle=[[12,8],[12,8,5]],inside=true,fade=[-40,-12],edge=[.2,.8],web=[.2,1]}={}){
+export function skinWeights(g,c,frames,{passes=48,thenar=.6,heel=[-25,35],knuckle=[[12,8],[12,8,5]],inside=true,fade=[-40,-12],edge=[.2,.8],web=[.2,1],wrist}={}){
  const P=g.attributes.position,n=P.count
  const chart=g.attributes.chart,digitAttr=g.attributes.digit
  const segs=segments(c,frames)
@@ -171,6 +171,12 @@ export function skinWeights(g,c,frames,{passes=48,thenar=.6,heel=[-25,35],knuckl
    const share=(1-lead)*ramp(6,-14,along)
    W[i*nb]=share;W[i*nb+1]+=1-lead-share
   }else W[i*nb+bone]=1-lead
+  // For poses with wrist extension, blend from forearm to palm in
+  // hand-space millimetres. Preserve all metacarpal and thumb weights.
+  if(wrist){
+   const o=i*nb,total=W[o]+W[o+1],amount=ramp(wrist[1],wrist[0],along)
+   W[o]=total*amount;W[o+1]=total*(1-amount)
+  }
  }
  // A band as wide as the joint lets the skin inside a bend gather. A
  // narrow one folds it back over itself.

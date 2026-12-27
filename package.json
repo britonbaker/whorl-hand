@@ -1,13 +1,26 @@
 {
   "name": "whorl-hand",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "A human hand for Three.js, made from formulas: ready to load, five numbers to pose it, and the tools to bake your own.",
   "type": "module",
   "license": "MIT",
   "author": "Briton Baker",
+  "homepage": "https://whorl.britonbaker.com/hand/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/britonbaker/whorl-hand.git"
+  },
+  "bugs": {
+    "url": "https://github.com/britonbaker/whorl-hand/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": "./src/index.js",
     "./baker": "./src/baker.js",
+    "./game": "./src/game.js",
+    "./studio": "./src/studio.js",
     "./creatures": "./src/creatures.js",
     "./flesh": "./public/flesh.js",
     "./hand.glb": "./public/rigs/hand.glb",
@@ -33,7 +46,6 @@
     "!public/lucide-LICENSE",
     "!public/mediapipe-LICENSE",
     "!public/mp4-muxer-LICENSE",
-    "!public/meshoptimizer-LICENSE",
     "tools/rig.mjs",
     "tools/pack-glb.mjs",
     "THIRD-PARTY.md"
@@ -46,7 +58,13 @@
     "node": ">=22"
   },
   "peerDependencies": {
-    "three": ">=0.187.0"
+    "three": ">=0.187.0",
+    "whorl-three": "^0.7.4"
+  },
+  "peerDependenciesMeta": {
+    "whorl-three": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "meshoptimizer": "^0.25.0",

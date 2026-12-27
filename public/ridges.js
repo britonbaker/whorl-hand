@@ -1,3 +1,4 @@
+import {padShape as whorlShape,chartAt as whorlChart} from './whorl-pads.js'
 import {tipShape} from './plate.js'
 import {DataTexture,RedFormat,LinearFilter,LinearMipmapLinearFilter,Vector3} from 'three'
 import {sweep,union,unit,ramp} from './volume.js'
@@ -8,12 +9,14 @@ import {sweep,union,unit,ramp} from './volume.js'
 const W=113,H=129,N=W*H,K=5,TW=(W-1)*K,TH=(H-1)*K,TAU=2*Math.PI
 const span=4.66,limit=1.51
 export function padShape(b,profile){
+ if(profile.print)return {...whorlShape(b,profile),whorl:true}
  const {R,len,d}=b,pads=profile.anatomy.pads
  const shaft=b.frames.at(-2).length,{cap,end,h,roll,width}=tipShape(d,R,len,pads)
  const start=.78*shaft,total=start+end+limit*cap
  return {d,R,len,cap,end,h,roll,width,start,total,shaft,pads,knuckle:Math.sqrt(profile.anatomy.knuckles)}
 }
 export function chartAt(a,i,p,x,z,s,w){
+ if(p.whorl)return whorlChart(a,i,p,x,z,s,w)
  // x,z are dimensionless local coordinates. Put the cap pole at the
  // actual centre of the terminal sweep instead of the joint endpoint.
  const t=s<113?(s-113)*p.shaft/51:(s-113)*p.len/31
@@ -67,12 +70,12 @@ const lower=[0,3*W,1],upper=[-3*W,0,1],center=[-3*W,3*W,.5]
 const blank=()=>new Float32Array(N)
 const wave=Uint8Array.from({length:4096},(_,i)=>{
  const h=Math.cos(TAU*i/4096)
- return Math.round(128+120*h-6*Math.cos(TAU*i/2048))
+ return Math.round(128+119*h-8*Math.cos(TAU*i/2048)-5*Math.cos(TAU*i*3/4096))
 })
 // Sample sweat openings on ridge summits after phase relaxation. Use the
 // surface metric for both exclusion radii and the small annular lip. Keep
 // centres off the chart pole where one pixel spans almost no arc length.
-function sweat(pixels,dx,dy,shear,id){
+function sweat(pixels,dx,dy,shear,id,openings){
  let seed=132847+id*174517,pores=0
  const next=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const occupied=new Uint8Array(pixels.length)
@@ -82,9 +85,9 @@ function sweat(pixels,dx,dy,shear,id){
   const k=Math.floor(y/K)*W+Math.floor(x/K)
   const u=dx[k]/K,v=dy[k]/K,h=shear[k]/K
   if(u<.032||v<.032)continue
-  const spacing=.285+next()*.137,diam=.105+next()*.07
+  const spacing=.32+next()*.24,diam=.087+next()*.06
   const rad=Math.min(17,Math.ceil(spacing/Math.min(u,v)*(1+Math.abs(h/v))))
-  const depth=61+next()*76
+  const depth=46+next()*64
   for(let b=-rad;b<=rad;b++)for(let a=-rad;a<=rad;a++){
    if(x+a<0||x+a>=TW||y+b<0||y+b>=TH)continue
    const r2=(a*u+b*h)**2+(b*v)**2
@@ -93,6 +96,7 @@ function sweat(pixels,dx,dy,shear,id){
    occupied[i]=1
    const d=r2/(diam*diam)
    if(d>1.14)continue
+   if(d<.5)openings[i]=Math.round(255*(depth/110)*Math.exp(-8*d))
    const delta=18*Math.exp(-4*d)-depth*Math.exp(-13*d)
    pixels[i]=Math.max(0,Math.min(255,Math.round(pixels[i]+delta)))
   }
@@ -183,17 +187,27 @@ function solve(p,id,slope){
 
   }
  }
- const pores=sweat(pixels,dx,dy,shear,id)
+ const openings=new Uint8Array(TW*TH)
+ const pores=sweat(pixels,dx,dy,shear,id,openings)
  for(const value of pixels)hash=Math.imul(hash^value,16777619)
  values.sort((a,b)=>a-b)
  const percentile=f=>+values[Math.floor(f*values.length)].toFixed(4)
- return {pixels,info:{digit:p.d,side:id<5?'left':'right',family:arch?'arch':whorl?'whorl':'loop',
+ return {pixels,openings,info:{digit:p.d,side:id<5?'left':'right',family:arch?'arch':whorl?'whorl':'loop',
   pitch,pores,p10:percentile(.1),median:percentile(.5),p90:percentile(.9),signature:(hash>>>0).toString(16)}}
 }
-export function atlas(){
- const t=new DataTexture(new Uint8Array(3*TW*2*TH),3*TW,2*TH,RedFormat)
- t.magFilter=LinearFilter;t.minFilter=LinearMipmapLinearFilter;t.generateMipmaps=true
- return t
+export function atlas(resolution=1){
+ // Keep the exporter’s single-channel height field. The companion
+ // texture identifies the openings in those very same ridges.
+ const make=()=>{
+  const width=3*TW*resolution,height=2*TH*resolution
+  const t=new DataTexture(new Uint8Array(width*height),width,height,RedFormat)
+  t.magFilter=LinearFilter;t.minFilter=LinearMipmapLinearFilter;t.generateMipmaps=true
+  return t
+ }
+ const height=make()
+ height.openings=make()
+ height.addEventListener('dispose',()=>height.openings.dispose())
+ return height
 }
 export function grow(texture,field){
  const info=[],keys=texture.userData.keys??=[],dst=texture.image.data
@@ -215,9 +229,9 @@ export function grow(texture,field){
   for(let r=0;r<TH;r++){
    const offset=(Math.floor(d/3)*TH+r)*TW*3+d%3*TW
    dst.set(item.pixels.subarray(r*TW,(r+1)*TW),offset)
+   texture.openings.image.data.set(item.openings.subarray(r*TW,(r+1)*TW),offset)
   }
  }
- if(dirty)texture.needsUpdate=true
+ if(dirty)texture.needsUpdate=texture.openings.needsUpdate=true
  return info
 }
-

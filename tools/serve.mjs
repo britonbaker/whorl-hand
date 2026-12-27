@@ -21,6 +21,7 @@ createServer(async (req, res) => {
     createReadStream(file).pipe(res)
   } catch { res.writeHead(404); res.end('Not found') }
 }).listen(port, '127.0.0.1', () => console.log(`Ready hand   http://localhost:${port}/examples/
+Form studio  http://localhost:${port}/examples/parametric.html
 Hand Studio  http://localhost:${port}/public/
 Live hand    http://localhost:${port}/public/live.html
 Skin study   http://localhost:${port}/examples/study.html

@@ -1,3 +1,4 @@
+import {still} from './still.js'
 import * as T from 'three'
 import {OrbitControls} from '../public/OrbitControls.js'
 import {createHand} from '../public/hand-kit.js'
@@ -21,15 +22,50 @@ for(const [x,y,z,power,color] of [[1,1,1,1.85,0xfff6ec],[-1,.8,-1,2.4,0xf0f4ff],
  lights.push([l,power,l.position.clone()]);scene.add(l)
 }
 const display=document.querySelector('output')
-const hand=await createHand({side:'left',pose:'point',progress:(n,total)=>display.textContent='Loading '+Math.floor(100*n/total)+'%'})
+const initial=location.hash==='#print'?6:0
+display.textContent='Building hand…'
+const hand=await createHand({side:'left',profile:{print:'W-0032'},pose:initial===6?'palm':'point'}).catch(e=>{
+ display.textContent='Could not build hand'
+ throw e
+})
 scene.add(hand.root)
 // Optional front and back surface lighting. A host can also use renderer.render directly.
 const draw=createDiffusion(renderer,scene,camera,[hand.mesh])
 const absent={visible:false}
-let dirty=true,index=0,pending=true
+let dirty=true,index=0,pending=true,settled=false,changedAt=0
 const orbit=new OrbitControls(camera,renderer.domElement)
 orbit.addEventListener('change',()=>dirty=true)
 orbit.minDistance=35;orbit.maxDistance=1400
+const exposure=still(renderer,scene,camera,orbit,{key:lights[0][0]})
+exposure?.autofocus(()=>{settled=false},{enabled:()=>index===6})
+const colors=lights.map(([lamp])=>lamp.color.clone())
+function focusPrint(){
+ const d=hand.mesh.userData.handField.digits[1]
+ hand.root.updateMatrixWorld(true)
+ const origin=hand.mesh.localToWorld(d.base.clone())
+ const y=d.forward.clone().transformDirection(hand.mesh.matrixWorld)
+ const z=d.top.clone().transformDirection(hand.mesh.matrixWorld).negate()
+ const x=y.clone().cross(z).normalize()
+ hand.root.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,z.clone().cross(x),z)).invert()
+ hand.root.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-Math.PI/3))
+ orbit.target.copy(origin).addScaledVector(y,d.len*.79).addScaledVector(z,6.25*d.R).addScaledVector(x,1.13*d.R).applyQuaternion(hand.root.quaternion)
+ camera.position.copy(orbit.target)
+ camera.position.z+=16.4/(2*Math.tan(Math.PI/18)*Math.min(1,camera.aspect))
+}
+function rake(u){
+ const key=lights[0][0],edge=lights[1][0]
+ const angle=(24+132*u)*Math.PI/180
+ key.position.copy(orbit.target).add(new T.Vector3(Math.cos(angle)*602,Math.sin(angle)*530,226))
+ edge.position.copy(orbit.target).add(new T.Vector3(593,-328,-36))
+ key.intensity=3.14;key.color.set('#ffe5d4')
+ edge.intensity=2.41;edge.color.set('#7088ff')
+ for(const lamp of [key,edge]){
+  lamp.target.position.copy(orbit.target)
+  lamp.target.updateMatrixWorld()
+ }
+ lights[2][0].intensity=0
+ ambient.intensity=.32
+}
 const slider=document.querySelector('input'),buttons=[...document.querySelectorAll('nav button')]
 const sheet=document.querySelector('#sheet'),slack=document.querySelector('#slack'),clay=document.querySelector('#clay')
 const neutral=new T.MeshStandardMaterial({color:0xaaa7a4,roughness:.61})
@@ -45,14 +81,15 @@ const studies=[
  ['Hair density',64,[-1,41,-14],[-.28,.4,-1],54],
  ['Cuticle width',53,[0,0,0],[0,0,1],29],
  ['Finger bend',51,[0,0,0],[0,0,1],43],
- ['Scattering',63,[0,0,0],[0,0,1],40]
+ ['Scattering',63,[0,0,0],[0,0,1],40],
+ ['Light angle',63,[0,0,0],[0,0,1],16.4]
 ]
 function select(i){
  index=i
  releaseAt=null;replay.hidden=i!==0
  sheet.hidden=i!==1&&i!==4
  const [name,value,center,v,span]=studies[i]
- slider.value=value;slider.previousElementSibling.textContent=name
+ slider.value=value;slider.previousElementSibling.textContent=name;slider.setAttribute('aria-label',name)
  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
  hand.root.quaternion.identity()
  hand.setPose(i===0?'point':'palm')
@@ -61,7 +98,14 @@ function select(i){
  const scale=Math.max(1,(i===1?1.1:.75)/camera.aspect)
  camera.position.fromArray(v).setLength(span*scale/(2*Math.tan(Math.PI/18))).add(orbit.target)
  ambient.intensity=i===5?.48:.97
- for(const [light,power,pos] of lights){light.intensity=power;light.position.copy(pos)}
+ lights.forEach(([lamp,power,pos],n)=>{
+  lamp.intensity=power
+  lamp.position.copy(pos)
+  lamp.color.copy(colors[n])
+  lamp.target.position.set(0,0,0)
+  lamp.target.updateMatrixWorld()
+ })
+ if(i===6)focusPrint()
  if(i===3){
   const tip=hand.mesh.userData.handField.digits[2]
   orbit.target.copy(tip.end).addScaledVector(tip.forward,-5.7)
@@ -110,13 +154,15 @@ function adjust(){
   orbit.update()
  }
  if(index===5)hand.setMaterial({scatter:1.6*u})
- display.textContent=!index?u.toFixed(2)+' mm':Math.round(100*[1,u,2*u,.3+1.4*u,u,1.6*u][index])+'%'
+ if(index===6)rake(u)
+ display.textContent=index===6?Math.round(24+132*u)+'°':!index?u.toFixed(2)+' mm':Math.round(100*[1,u,2*u,.3+1.4*u,u,1.6*u][index])+'%'
  dirty=true;pending=false
 }
 function resize(){
  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
  renderer.setSize(innerWidth,innerHeight,false)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();dirty=true
+ if(index===6){hand.root.quaternion.identity();focusPrint();orbit.update();pending=true}
 }
 buttons.forEach((b,i)=>b.onclick=()=>select(i))
 slider.oninput=()=>{releaseAt=null;pending=true}
@@ -129,7 +175,7 @@ clay.onclick=()=>{
  dirty=true
 }
 addEventListener('resize',resize)
-resize();select(0)
+resize();select(initial)
 let prev=performance.now()
 renderer.setAnimationLoop(now=>{
  if(slackPending){
@@ -149,7 +195,10 @@ renderer.setAnimationLoop(now=>{
  const moved=hand.update(step)
  prev=now
  if(dirty||moved){
-  if(!sheet.hidden&&clay.getAttribute('aria-pressed')==='true'){
+  changedAt=now;settled=false
+  if(index===6&&exposure){
+   exposure.reset();exposure.single()
+  }else if(!sheet.hidden&&clay.getAttribute('aria-pressed')==='true'){
    const hidden=hand.mesh.children.filter(o=>o.visible)
    for(const o of hidden)o.visible=false
    scene.overrideMaterial=neutral
@@ -160,6 +209,7 @@ renderer.setAnimationLoop(now=>{
    }
   }else draw(absent,absent)
   dirty=false
+ }else if(index===6&&exposure&&!settled&&now-changedAt>90){
+  settled=exposure.step('print',{samples:40,aperture:1.25,spread:120,reach:0})
  }
 })
-

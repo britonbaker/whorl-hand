@@ -31,11 +31,12 @@ export function skinColor(mesh,profile){
  nail.userData.trim.value=profile.trim
  if(profile.nail!=='natural')nail.userData.tint.set(profile.nail)
 }
-export function newHand(){
- const height=atlas(),arm={value:102},skin=makeMaterial(height)
+export function newHand(resolution=1){
+ const height=atlas(resolution),arm={value:102},skin=makeMaterial(height)
  skin.addEventListener('dispose',()=>height.dispose())
  const sleeve=fadeMaterial(makeMaterial(height,false,skin),arm)
  const mesh=new T.Mesh(new T.BufferGeometry(),[skin,makeMaterial(height,true),sleeve])
+ if(resolution===2)mesh.userData.fixedPrint=true
  mesh.userData.forearm=arm
  mesh.customDepthMaterial=fadeMaterial(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),arm,true)
  mesh.userData.tag='field'
@@ -46,12 +47,18 @@ export function newHand(){
 // depth, device movement and camera changes do not resample the field.
 const cache=new WeakMap()
 function generate(mesh,profile,side,pose,bends,joint,state,drive){
- const key=JSON.stringify([pose,side,profile.width,profile.depth,profile.palm,profile.size,profile.digits,
+ if(mesh.userData.fixedPrint&&!profile.print)profile={...profile,print:'W-0032'}
+ const key=JSON.stringify([pose,side,profile.print,profile.width,profile.depth,profile.palm,profile.size,profile.digits,
   profile.wrist,profile.girth,profile.scanShape,profile.anatomy,profile.lines,profile.palmLines,profile.joints,profile.foldDepth,profile.traceMix,
   profile.creature,profile.trim,bends,drive,bends&&joint,mesh.userData.pitch,state&&[profile.gripFit,state.device,state.strength,state.gripPressure,state.physics?.mass,state.physics?.friction,state.offset,state[side+'Thumb']]])
  const old=cache.get(mesh)
  const reuse=old?.key===key&&old.g===mesh.geometry
  const config=reuse?old.config:layout(profile,side,pose,bends,joint,state,drive)
+ // Spacing is an atlas input only. Reuse the contour when it changes.
+ if(reuse){
+  config.profile.ridgeSpacing=profile.ridgeSpacing
+  config.profile.coreDensity=profile.coreDensity
+ }
  const [skin]=mesh.material
  skin.userData.handOffset.value=side==='right'?5:0
  setCreases(skin,profile)
@@ -65,7 +72,7 @@ function generate(mesh,profile,side,pose,bends,joint,state,drive){
   const g=surface(config,skin.userData.creases.value.image.data,mesh.userData.pitch,old?.g)
   mesh.geometry.dispose()
   mesh.geometry=g
-  if(!mesh.userData.retainPrints&&(!mesh.userData.pitch||mesh.userData.pitch<=1.04||!mesh.userData.ridges||old?.config.side!==side)){
+  if(!mesh.userData.fixedPrint&&!mesh.userData.retainPrints&&(!mesh.userData.pitch||mesh.userData.pitch<=1.04||!mesh.userData.ridges||old?.config.side!==side)){
    mesh.userData.ridges=grow(skin.bumpMap,config)
   }
   cache.set(mesh,{key,config,g,positions:g.attributes.position.array.slice(),

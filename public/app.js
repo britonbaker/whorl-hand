@@ -1,6 +1,7 @@
 import {neutralDrive} from './stage.js'
 import {section} from './section.js'
 import {tissueControls,anatomy,anatomyDefaults} from './field-rig.js'
+import {colors} from './proportions.js'
 import {biology,controls} from './biology.js'
 import {gripCapture} from './reference.js'
 import {start,defaults} from './stage.js'
@@ -194,7 +195,7 @@ range('focal','Perspective',14,46,1,'°',()=>stage.camera.fov,perspective,19)
 toggles('lens',v=>perspective(+v))
 range('timing','Loop length',1.5,8,.1,' s',()=>state.duration,v=>state.duration=v,2.5)
 for(const [key,[label,min,max]] of Object.entries(tissueControls)){
- range('tissueSize',label,Math.round(min*100),Math.round(max*100),1,'%',
+ range(['palmWidth','wristWidth','tipTaper','film'].includes(key)?'shape':'tissueSize',label,Math.round(min*100),Math.round(max*100),1,'%',
   ()=>100*(profile().anatomy?.[key]??anatomyDefaults[key]),value=>setHand('anatomy',anatomy({...profile().anatomy,[key]:value/100})),100*anatomyDefaults[key])
 }
 const cutView=()=>section(solo()==='left'?stage.first:stage.second)
@@ -231,7 +232,9 @@ for(const btn of all('#cuts button'))btn.onclick=()=>{
 }
 $('resetField').onclick=()=>{setHand('anatomy',anatomy());syncNumbers()}
 range('shape','Hand length',145,225,1,' mm',()=>profile().size,v=>setHand('size',v),185)
-range('shape','Wrist width',86,115,1,'%',()=>profile().wrist*100,v=>setHand('wrist',v/100),100,[36,215])
+range('shape','Wrist size',86,115,1,'%',()=>profile().wrist*100,v=>setHand('wrist',v/100),100,[36,215])
+range('creases','Ridge spacing',70,250,1,'%',()=>100*(profile().ridgeSpacing??1),v=>setHand('ridgeSpacing',v/100),100)
+range('creases','Loop & whorl density',100,130,1,'%',()=>100*(profile().coreDensity??1.15),v=>setHand('coreDensity',v/100),115)
 range('creases','Fold depth',0,160,1,'%',()=>profile().foldDepth*100,v=>setHand('foldDepth',v/100),100)
 range('creases','Photo influence',0,100,1,'%',()=>profile().traceMix*100,v=>setHand('traceMix',v/100),100)
 range('complexion','Skin variation',0,150,1,'%',()=>profile().variation*100,v=>{swatchPaint('variation',v/100)},100)
@@ -268,7 +271,7 @@ range('trimJoint','Joint offset',-12,12,1,'%',()=>state.hinges[solo()][$('hinge'
 },0)
 $('applyBends').onclick=poseCustom
 $('resetBends').onclick=()=>{state.drive[solo()]=neutralDrive();state.bends[solo()].fill(0);state.hinges[solo()].fill(0);poseCustom();syncNumbers()}
-for(const [key,name,wide] of [['width','Palm width',[55,170]],['palm','Palm length',[55,170]],['depth','Thickness',[50,175]]]){
+for(const [key,name,wide] of [['width','Hand breadth',[55,170]],['palm','Palm length',[55,170]],['depth','Thickness',[50,175]]]){
  range('shape',name,80,120,1,'%',()=>profile()[key]*100,v=>setHand(key,v/100),100,wide)
 }
 const digitRows=[]
@@ -327,10 +330,10 @@ sliders.push(()=>{
 // The same file the bake reads.
 $('saveShape').onclick=()=>{
  const p=profile(),shape={}
- for(const k of ['size','width','palm','depth','wrist','foldDepth','digits','girth','trim','anatomy','creature'])if(p[k]!=null)shape[k]=p[k]
+ for(const k of ['size','width','palm','depth','wrist','foldDepth','digits','girth','trim','anatomy','creature','ridgeSpacing','coreDensity','print'])if(p[k]!=null)shape[k]=p[k]
  download(new Blob([JSON.stringify({profile:shape},null,1)],{type:'application/json'}),'Hand shape.json')
 }
-palette('tones',{Ivory:'#e8b89c',Sand:'#ce8e70',Honey:'#b97451',Amber:'#955c42',Umber:'#683d2e',Espresso:'#432720'},()=>profile().skin,v=>swatchPaint('skin',v))
+palette('tones',{Ivory:'#e8b89c','Cartoon light':colors.porcelain,Sand:'#ce8e70',Honey:'#b97451',Amber:'#955c42','Cartoon dark':colors.umber,Umber:'#683d2e',Espresso:'#432720'},()=>profile().skin,v=>swatchPaint('skin',v))
 palette('polish',{Natural:'natural',Porcelain:'#ede8e3',Rose:'#d8a093',Cherry:'#780f1e',Plum:'#3c1828',Ink:'#131419'},()=>profile().nail,v=>swatchPaint('nail',v))
 palette('backdrops',{Black:'#000000',Graphite:'#0d0e10',Smoke:'#4e535c',Stone:'#bbb6af',Chalk:'#f3f2ed',Blue:'#20374a'},()=>state.background,v=>{state.background=v;syncBackground()})
 palette('finishes',{Titanium:'#b9b5ae',Carbon:'#343539',Glacier:'#e4e7e9',Bronze:'#ad7351',Midnight:'#3a5265',Olive:'#666552'},()=>state.device.color,v=>{state.device.color=v;stage.device()})

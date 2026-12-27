@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en" data-light="ink" data-state="loading">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Whorl · Hand studio</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#f0f4f9;--muted:#a6b5c5;--faint:#8293a8;--line:#ffffff18;--blue:#abdeea;--panel:#101924;--rail:318px}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08121d;color:var(--ink);font:14px/1.35 "Segoe UI",system-ui,sans-serif;letter-spacing:-.01em}
+body{display:grid;grid-template-columns:minmax(0,1fr) var(--rail)}
+button,input,select,output{font:inherit;color:inherit;letter-spacing:inherit}
+button,select{cursor:pointer;border:0;background:transparent;padding:0}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+button{white-space:nowrap;transition:background .14s,color .14s}
+button[disabled]{opacity:.35;cursor:default}
+main{position:relative;min-width:0;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 48% 34%,#11294a,#091b33 44%,#03101d 78%,#020b14)}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;outline-offset:-4px}
+canvas:active{cursor:grabbing}
+.opening{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+html[data-poster] main>canvas{opacity:0}
+html[data-poster][data-state=loading] #status span:after{content:" · Rendered preview";color:#c6d4e1}
+header{position:absolute;inset:22px 24px auto;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+header button{pointer-events:auto}
+.wordmark{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:600;letter-spacing:-.055em}
+.wordmark svg{width:30px;height:34px}
+#status{position:absolute;inset:auto 16px 87px;text-align:center;pointer-events:none;font-size:12px;color:#e4e9ef;display:flex;justify-content:center;line-height:18px}
+#status span{padding:6px 13px;border:1px solid #ffffff17;background:rgba(7,15,25,.78);border-radius:15px;backdrop-filter:blur(16px)}
+#status span:empty{display:none}
+html[data-state=loading][data-surface=draft]:not([data-poster]) #status span:after{content:" · Preview";color:#c6d4e1}
+html[data-state=loading] #status span:before{content:"";display:inline-block;vertical-align:-.5px;width:8px;height:8px;border-radius:50%;border:1.6px solid #baddea61;border-top-color:#b9e2f2;animation:spin .75s linear infinite;margin-right:9px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#retry{margin-left:6px;pointer-events:auto;background:#fff;color:#111d2b;padding:4px 12px;border-radius:16px}
+html[data-light=clay] .wordmark{color:#221e21}
+.tools{display:flex;align-items:center;gap:7px;pointer-events:auto}
+.tools button,.views{border-radius:20px;color:#eff3fa;border:1px solid #ffffff1a;background:#0a121fc7;box-shadow:0 4px 24px #00000016;backdrop-filter:blur(18px);line-height:1}
+.tools button{height:34px;padding:0 13px;font-size:12px;font-weight:500}
+.tools button:hover{background:#273347}
+#autoFocus{font-weight:600;letter-spacing:.025em;padding:0 10px}
+#autoFocus[aria-pressed=true]{background:#e6f5fa;color:#102030}
+@media(max-width:369px){.tools{gap:4px}.tools #faces,.tools #autoFocus{padding:0 8px}header .wordmark{gap:3px;font-size:16px}}
+.tools button:last-child{width:35px;padding:0;display:grid;place-items:center}
+.tools svg{width:17px;height:17px}
+.views{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);display:flex;gap:3px;padding:4px;border-radius:24px}
+.views button{padding:0 16px;height:34px;border-radius:18px;font-size:13px;font-weight:500}
+.views button:hover{background:#ffffff18}
+.views button[aria-pressed=true],.seg button[aria-pressed=true]{background:#e7eff7;color:#0d1620;box-shadow:0 1px 5px #0002;font-weight:600}
+aside{background:linear-gradient(180deg,#121e2c,#0d151f);border-left:1px solid #ffffff17;display:flex;flex-direction:column;min-width:0;min-height:0;z-index:1}
+.scroll{overflow:auto;scrollbar-width:thin;scrollbar-color:#565f6a99 transparent;flex:1}
+section{padding:18px 20px;border-top:1px solid var(--line)}
+section:first-child{border-top:none}
+h1,h2,p{margin:0}h1{font-size:17px;font-weight:600;letter-spacing:-.035em}
+h2,summary{font-size:13px;font-weight:600;line-height:20px}
+p{font-size:12px;color:var(--muted)}
+.lead{padding:22px 20px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.small{font-size:12px;color:var(--muted);font-weight:500}
+.small:hover{color:#fff}
+.row{display:flex;align-items:center;justify-content:space-between}
+.row+.seg{margin-top:11px}
+.seg{display:flex;gap:2px;padding:3px;border-radius:10px;background:#030a125e;border:1px solid #ffffff0e}
+.seg button{border-radius:7px;flex:1;min-width:0;font-size:12px;height:29px;color:#c1cedc}
+.seg button:hover:not([aria-pressed=true]){background:#ffffff14}
+#poses button{font-size:11.5px}
+#poses button:nth-child(3){flex:1.35}
+#poses button:nth-child(5){flex:.85}
+#tones{display:flex;gap:10px;align-items:center}
+#tones button{width:23px;height:23px;border-radius:50%;background:var(--tone);box-shadow:inset 0 0 0 1px #ffffff30,inset 0 2px 4px #fff2}
+#tones button[aria-pressed=true]{outline:1.5px solid #e7eff7;outline-offset:2.5px}
+#tones button:hover{transform:scale(1.08)}
+#surface{margin-top:15px}
+#light{margin-top:10px}
+#light button{display:flex;justify-content:center;align-items:center;gap:6px}
+#light b{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--dot);box-shadow:0 0 0 1px #8b99a94f}
+.blend{margin:10px 0 13px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.blend button{font-weight:500;font-size:12.5px;min-width:48px;min-height:25px;color:#cfdeeb}
+.blend button:first-child{text-align:left}
+.blend button:last-child{text-align:right}
+.blend button[aria-pressed=true],.blend button:hover{color:var(--blue)}
+.blend .origin{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;min-width:98px}
+.blend .origin:hover{color:var(--ink)}
+.blend .origin[aria-pressed=false]:after{content:"↺";margin-left:5px;font-size:14px}
+.blend input{display:block;--rail-color:linear-gradient(90deg,#ffffff24 var(--lo),var(--blue) var(--lo),var(--blue) var(--hi),#ffffff24 var(--hi))}
+.blend input[type=range]::-webkit-slider-runnable-track{background:var(--rail-color)}
+.blend input[type=range]::-moz-range-track{background:var(--rail-color)}
+.blend .track{position:relative}
+.blend .track:before{content:"";position:absolute;width:2px;height:9px;background:var(--muted);left:calc(50% - 1px);top:calc(50% - 4.5px);border-radius:2px;pointer-events:none}
+.blend input{position:relative}
+#shapeBlend{margin-bottom:0;padding-bottom:0;border:0}
+#ageBlend{margin:6px 0 0;padding-bottom:8px}
+#ageBlend .origin{min-width:108px}
+#ageDetails[open]{padding-bottom:12px;border-bottom:1px solid var(--line)}
+#ageDetails p{margin-top:9px;font-size:11.5px}
+#ageDetails{margin-top:8px}
+#ageDetails[open]+#dimensions{margin-top:8px}
+.meter .caption{display:flex;align-items:center;position:relative}
+.restore{margin:-4px 0 -4px 4px;width:24px;height:24px;color:var(--blue);font-size:15px;line-height:1;border-radius:6px}
+.restore:hover{background:#ffffff12}
+.measure{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.meter{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:1px 8px;font-size:12.5px;margin-top:12px}
+.meter label{color:#d2dce6}
+.meter output{font-size:12px;color:#b0c2d4;font-variant-numeric:tabular-nums}
+.meter:hover output{color:var(--blue)}
+input[type=range]{grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%;height:17px;margin:0;cursor:pointer;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(90deg,#a2cbda var(--value),#ffffff24 var(--value));border-radius:4px}
+input[type=range]::-moz-range-track{height:3px;background:linear-gradient(90deg,#a2cbda var(--value),#ffffff24 var(--value));border-radius:4px}
+input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;background:#e4eef3;border-radius:50%;box-shadow:0 1px 3px #0005}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;background:#e4eef3;border-radius:50%}
+input[type=range]:active::-webkit-slider-thumb{background:#fff;transform:scale(1.22)}
+details{margin-top:9px}
+summary{color:#b7c5d3;cursor:pointer;font-size:12px;user-select:none;font-weight:500}
+details[open] summary{color:#eff3fa}
+#spacingText{margin-top:5px;font-size:11.5px;line-height:1.5}
+#drawn{display:flex;justify-content:flex-start;align-items:center;gap:6px;margin-top:9px;color:var(--muted);font-size:12px;cursor:pointer}
+#drawn input{margin:0;accent-color:#a2cbda}
+#ridge-profile{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:12px}
+#ridge-profile .seg{flex:1}
+#metrics{font-size:12px;color:var(--muted);line-height:18px;min-height:18px;font-variant-numeric:tabular-nums}
+.actions{border-top:1px solid var(--line);display:flex;gap:9px;padding:15px 20px 17px}
+.actions button{border:1px solid #ffffff23;background:#ffffff06;border-radius:9px;height:34px;flex:1;font-size:12px;color:#d9e0e9;font-weight:500}
+.actions button:hover{background:#ffffff14}
+.actions button:last-child{background:#deebf0;color:#15222e}
+.actions button:last-child:hover{background:white}
+#swap{display:flex;align-items:center;gap:7px}
+#toggle{display:none}
+#filmHand{margin-left:auto;padding:5px 9px;color:#ffdb9c;background:#ffce8210;border:1px solid #ffce8233;border-radius:7px;font-weight:550;white-space:nowrap}
+#filmHand:hover{background:#ffce8226}
+#reset{margin-left:12px;white-space:nowrap}
+@media(max-width:350px){#filmHand{padding:4px 6px}#reset{margin-left:7px}}
+#recenter{font-size:15px}
+[hidden]{display:none!important}
+@media(min-width:821px) and (max-height:850px){
+ .lead{padding:16px 19px}section{padding:14px 19px}.meter{margin-top:9px}.actions{padding:12px 18px}
+}
+@media(max-width:659px),(max-width:820px) and (min-height:541px){
+ body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+ header{inset:13px 14px auto}.wordmark{font-size:19px;gap:7px}.wordmark svg{width:25px}
+ .tools button{height:32px;font-size:11px}
+ aside{border-left:none;border-top:1px solid #ffffff20;max-height:43dvh;overflow-y:auto;display:block;scrollbar-width:thin}
+ aside .scroll{overflow:visible}
+ .lead{position:sticky;top:0;padding:13px 17px;background:#121e2cf7;z-index:1}
+ #toggle{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600}
+ #toggle:before{content:"⌄";font-size:17px;line-height:1;margin:-4px 0 0 0}
+ body.compact #toggle:before{transform:rotate(180deg);margin:4px 0 0}
+ .lead h1,body.compact .scroll,body.compact .actions{display:none}
+ .views{bottom:13px;gap:0;max-width:calc(100% - 12px)}
+ .views button{padding:0 clamp(7px,2.6vw,15px);font-size:12px;height:32px}
+ #status{bottom:65px}
+ section{padding:14px 17px}
+ .meter{margin-top:12px}
+ .meter label{font-size:13.5px}
+ input[type=range]{height:22px}
+ input[type=range]::-webkit-slider-thumb{width:15px;height:15px;margin-top:-6px}
+ .actions{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+}
+@media(max-height:540px){
+ .wordmark{font-size:16px;gap:6px}.wordmark svg{width:23px}
+ header{inset:9px 12px auto}.tools{gap:4px}
+ .tools button{height:30px;font-size:11px;padding:0 9px}
+ .views{bottom:9px;gap:0}.views button{padding:0 clamp(7px,1.65vw,12px);height:30px;font-size:11.5px}
+ #status{bottom:56px}
+ .lead{padding:10px 15px}.lead h1{font-size:15px}section{padding:10px 15px}
+ .actions{padding:8px 14px}.actions button{height:31px}
+ .meter{margin-top:8px}.blend{margin:6px 0 10px;padding-bottom:7px}
+}
+@media(max-height:540px) and (min-width:660px){
+ :root{--rail:282px}
+ #poses button{font-size:11px}
+ input[type=range]{height:21px}
+}
+@media(max-height:540px) and (min-width:490px) and (max-width:659px){
+ .scroll>section:first-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);column-gap:15px;padding-top:5px}
+ #looks{grid-column:1;grid-row:2;margin-top:0;align-self:center}
+ #shapeBlend,#ageBlend{align-self:center;margin:0;padding:0;border:0;grid-column:2}
+ #shapeBlend{grid-row:1}
+ #ageBlend{grid-row:2}
+ .blend button{min-height:21px}
+ #ageDetails{grid-column:1/-1;grid-row:3}
+ #dimensions,#more{grid-column:1/-1}
+ #dimensions{display:grid;grid-template-columns:1fr 1fr;column-gap:17px}
+}
+@media(max-width:1030px){
+ .views{gap:0;max-width:calc(100% - 12px)}
+ .views button{padding:0 clamp(5px,1.55vw,13px);font-size:12px}
+}
+@media(max-height:540px) and (min-width:660px) and (max-width:772px){
+ .views button{padding:0 7px;font-size:11.5px}
+}
+@media(max-width:355px){
+ .views button{font-size:11px;padding:0 4px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.actions #game{flex:1.4}
+#exportPanel{padding:22px;width:min(370px,calc(100vw - 22px));max-height:calc(100dvh - 24px);border:1px solid #ffffff20;border-radius:18px;color:var(--ink);background:var(--panel);box-shadow:0 18px 85px #0008}
+#exportPanel::backdrop{background:rgb(0 7 14 / .58)}
+#exportPanel h2{margin:0;letter-spacing:-.025em;text-transform:none;color:var(--ink);font-size:19px;font-weight:600}
+#exportPanel p{font-size:13px;margin:9px 0;color:var(--muted);line-height:1.5}
+#exportPanel fieldset{min-width:0;padding:0;border:0;margin:17px 0 10px;display:grid;gap:6px}
+#exportPanel label{border-radius:9px;border:1px solid var(--line);padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;line-height:1.25}
+#exportPanel label:has(input:checked){background:#abdeea13;color:#dff7ff;border-color:#abdeea82}
+#exportPanel label span{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#exportPanel input{margin:0;accent-color:var(--blue);width:15px;height:15px}
+#exportPanel .actions{padding:15px 0 0}
+#exportPanel button{min-width:0;height:38px}
+#exportPanel #bake{flex:1.8}
+#exportPanel #bakeNote{min-height:39px;color:var(--blue);font-size:12px;margin:12px 0}
+@media(max-width:375px){#exportPanel{padding:16px}#exportPanel label{padding:10px 8px;gap:7px}#exportPanel label span{font-size:11px}}
+</style>
+<script type="importmap">{"imports":{"three":"../public/three.module.js","three/addons/controls/OrbitControls.js":"../public/OrbitControls.js"}}</script>
+</head>
+<body>
+<main>
+ <canvas tabindex="0" aria-label="3D hand. Hover or tap to focus. Drag or use the arrow keys to rotate. Scroll or pinch to zoom. F focuses the centre. Escape resets focus."></canvas>
+ <header>
+  <div class="wordmark"><svg aria-hidden="true" viewBox="-6 -7 12 14" fill="none" stroke="currentColor" stroke-width=".77" stroke-linecap="round">
+  <path d="M-4.8 .2c0-6 9.6-7 9.6.3M-5 -2.7C-3.2-6.6 2.5-7 4.7-3M-4.6 2.8C-3 .7-4-2.9-.5-3.2c4-.3 3.2 4.9 4.6 5.8M-3.3 4.3C-.7 2.4-3-.9-.4-1.6 2-2.1 1 3.6 3.2 4.4M-1.8 5.4C.8 3.1-.4.1 0 .1M.3 6C1 5 1.1 4.3 1.1 4.3"/></svg>Whorl</div>
+  <div class="tools">
+   <button id="faces" aria-label="Switch hands" title="Switch hands">Right hand</button>
+   <button hidden id="autoFocus" aria-label="Autofocus" aria-pressed="true" title="Hover or tap to focus. Escape resets the lens.">AF</button>
+   <button id="recenter" aria-label="Reset camera" title="Reset camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><circle cx="12" cy="12" r="3.4"/></svg></button>
+  </div>
+ </header>
+ <div id="status" role="status"><span>Building the hand</span><button id="retry" hidden>Retry</button></div>
+ <nav class="views" id="views" aria-label="Camera">
+  <button data-id="portrait">Portrait</button><button data-id="hand">Hand</button><button data-id="back">Back</button><button data-id="palm">Palm</button><button data-id="knuckles">Knuckles</button><button data-id="print">Print</button><button data-id="nail">Nail</button>
+ </nav>
+</main>
+<aside aria-label="Hand controls">
+ <div class="lead"><h1>Hand studio</h1><button id="toggle" aria-expanded="true">Hand studio</button><button id="filmHand" class="small" title="Restore the hand, finish and lighting from the film">Film hand</button><button id="reset" class="small" title="Reset all controls to the original Slender hand">Original</button></div>
+ <div class="scroll">
+ <section>
+  <div class="row"><h2>Starting look</h2><button id="resetShape" class="small">Reset shape</button></div>
+  <div id="looks" class="seg" role="group" aria-label="Starting look">
+   <button data-id="standard">Standard</button><button data-id="slender">Slender</button><button data-id="cartoon">Cartoon</button>
+  </div>
+  <div class="blend" id="shapeBlend" role="group" aria-label="Shape blend">
+   <div id="stops" class="row">
+    <button data-id="-1" title="Blend to feminine proportions">Fem</button>
+    <button data-id="0" id="origin" class="origin" aria-label="Return to starting proportions" title="Return to the starting proportions and keep individual edits">Original</button>
+    <button data-id="1" title="Blend to masculine proportions">Masc</button>
+   </div>
+   <div class="track"><input type="range" id="blend" min="-100" max="100" value="0" step="1" aria-label="Fem to Masc"></div>
+  </div>
+  <div class="blend" id="ageBlend" role="group" aria-label="Age">
+   <div id="ageStops" class="row">
+    <button data-id="-1">Younger</button>
+    <button data-id="0" id="ageOrigin" class="origin" aria-label="Return to original age" title="Return to the original age and keep individual edits">Original</button>
+    <button data-id="1">Older</button>
+   </div>
+   <div class="track"><input type="range" id="age" min="-100" max="100" value="0" step="1" aria-label="Younger to older"></div>
+  </div>
+  <details id="ageDetails"><summary>Skin &amp; age details</summary>
+   <div id="ageDetail"></div>
+   <p id="ageHint">Adjust a detail to keep it fixed. Use ↺ to let it follow the sliders again.</p>
+  </details>
+  <div id="dimensions"></div>
+  <details id="more"><summary>More proportions</summary><div id="detail"></div></details>
+ </section>
+ <section>
+  <div class="row"><h2>Skin tone</h2><div id="tones" role="group" aria-label="Skin tone"></div></div>
+  <div id="surface" class="seg" role="group" aria-label="Surface">
+   <button data-id="studio" title="Film lighting and skin with generated palm folds">Film</button><button data-id="real" title="Original SDF folds and standard Whorl skin">Whorl</button><button data-id="soft">Cartoon</button><button data-id="plain">Plain</button>
+  </div>
+  <div id="density"></div><label id="drawn" hidden><input type="checkbox" id="rings">Use drawn rings</label>
+  <div id="ridge-profile" hidden><span id="ridge-label">Ridge shape</span>
+   <div id="ridge-shape" class="seg" role="group" aria-labelledby="ridge-label"><button data-id="flat">Flat</button><button data-id="rounded">Rounded</button></div>
+  </div>
+  <p id="spacingText">Growing the index print</p>
+ </section>
+ <section>
+  <div class="row"><h2>Pose</h2><span id="metrics"></span></div>
+  <div class="seg" id="poses" role="group" aria-label="Pose">
+   <button data-id="reach">Reach</button><button data-id="open">Open</button><button data-id="relax">Relaxed</button><button data-id="point">Point</button><button data-id="fist">Fist</button>
+  </div>
+ </section>
+ <section>
+  <div class="row"><h2>Lighting</h2><button id="shot" class="small">Save image</button></div>
+  <div id="light" class="seg" role="group" aria-label="Lighting">
+   <button data-id="ink"><b style="--dot:#112745"></b>Ink</button>
+   <button data-id="studio"><b style="--dot:#201b24"></b>Studio</button>
+   <button data-id="clay"><b style="--dot:#d7ccc6"></b>Clay</button>
+  </div>
+ </section>
+ </div>
+ <div class="actions"><input type="file" id="picker" accept=".json" hidden><button id="load" title="Load settings" aria-label="Load settings">Load</button><button id="save" title="Save settings" aria-label="Save settings">Save</button><button id="game" aria-haspopup="dialog" disabled>Export GLB</button></div>
+</aside>
+<dialog id="exportPanel" aria-labelledby="gameTitle" aria-describedby="gameInfo">
+ <h2 id="gameTitle">Export for games</h2>
+ <p id="gameInfo"></p>
+ <fieldset id="detailLevels" aria-label="Mesh detail"></fieldset>
+ <p id="bakeNote" role="status" aria-live="polite"></p>
+ <div class="actions"><button id="leaveBake">Cancel</button><button id="bake">Download GLB</button></div>
+</dialog>
+<script type="module" src="./parametric.js"></script>
+</body></html>

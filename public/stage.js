@@ -1,3 +1,4 @@
+import {fitPrint} from './print-fit.js'
 import {carry,defaultsPhysics} from './grip-response.js'
 import {tissueView} from './anatomy-view.js'
 import {section} from './section.js'
@@ -71,7 +72,7 @@ export async function start(canvas,state,progress){
  const loading=loadHands(progress)
  scene.environment=environment(renderer);scene.environmentIntensity=.39
  await loading
- const first=newHand(),second=newHand()
+ const first=newHand(2),second=newHand(2)
  root.add(first,second)
  const layers=[first,second].map(attachLayers)
  const guides=[first,second].map(skeleton)
@@ -188,6 +189,13 @@ export async function start(canvas,state,progress){
     first.position.x=-81
     second.position.x=81
    }
+  }
+  for(const mesh of [first,second])if(mesh.visible){
+   const field=mesh.userData.handField
+   fitPrint(mesh,field,field.profile.print,ready=>{
+    request()
+    if(state.mode==='hands'&&state.selected!=='both'&&ready.visible)section(ready)
+   }).catch(error=>console.warn('Could not fit the print',error))
   }
   holding=phone.visible?carry(state.grip==='landscape'?[first,second]:[first],state):null
   steady(0)
@@ -513,4 +521,3 @@ export async function start(canvas,state,progress){
  new ResizeObserver(resize).observe(canvas)
  return {renderer,camera,scene,root,layers,surfaceView,setBiology,first,second,controls,lights,dot,request,draw,render,renderFit,update,touch,thumbs,device,preset,frameAll,resize,lockSize,lighting,applyCamera,cameraPose,setScreen,setAfter,transition,get balance(){return holding?.status??null},get phone(){return phone},get texture(){return texture},get next(){return next},stop(){anim=null}}
 }
-

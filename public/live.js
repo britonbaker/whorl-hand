@@ -154,7 +154,7 @@ const EXTRA_W=2048
 let studioSkin=null
 async function upgradeSkin(target,profile){
  const {createHand}=await import('./hand-kit.js')
- const h=await createHand({profile:profile??{},side:target.rigSide,pose:'palm'})
+ const h=await createHand({profile:{print:'W-0032',...profile},side:target.rigSide,pose:'palm'})
  let keep=false
  try{
   if(target!==hand)return false
@@ -191,13 +191,6 @@ async function upgradeSkin(target,profile){
      .replace('attribute vec3 jointFit;','').replace('attribute float flexion,load,web;','')
      .replace('pigmentation=pigment;','pigmentation=skinFetch(0).xyz;').replace('jointFitV=jointFit;','jointFitV=skinFetch(1).xyz;')
      .replace('flexV=flexion;','flexV=skinFetch(2).x;').replace('pressureV=load;webV=web;','pressureV=skinFetch(2).y;webV=skinFetch(2).z;')
-    // The studio views a hand from a few framed angles. Here the camera can
-    // look along any edge, where the fine relief turns a normal away from
-    // the eye and the direct specular term runs away to white. Keep shading
-    // normals facing the eye and give the direct highlight a ceiling.
-    sh.fragmentShader=sh.fragmentShader
-     .replace('#include <lights_fragment_begin>','{vec3 eye=normalize(vViewPosition);float facing=dot(normal,eye);if(facing<.08)normal=normalize(normal+(.08-facing)*eye);}\n#include <lights_fragment_begin>')
-     .replace('#include <aomap_fragment>','reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(.85));\n#include <aomap_fragment>')
     sh.uniforms.skinExtra={value:extra}
    }
    mat.customProgramCacheKey=()=>key+'-metres'

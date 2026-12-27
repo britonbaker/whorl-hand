@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {attachRig} from '../public/rigged-hand.js'
 export {attachRig, evaluate} from '../public/rigged-hand.js'
+export {finishHand} from './finish.js'
 
 // Returns {scene, mesh, meshes, bones, rig, setBends, bends}. Units are meters.
 // Without a url it loads the hand that comes with this package (a right hand).

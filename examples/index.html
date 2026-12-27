@@ -1,56 +1,97 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A ready hand</title>
+<title>Whorl Hand</title>
 <link rel="icon" href="data:,">
 <style>
-html,body{margin:0;height:100%;background:#17181b;color:#eee;font:15px/1.4 system-ui,sans-serif;overflow:hidden}
-canvas{display:block;width:100%;height:100%;touch-action:none}
-nav{position:fixed;left:0;right:0;bottom:28px;display:flex;justify-content:center;gap:8px}
-button{font:inherit;color:inherit;background:#2a2c31;border:0;border-radius:20px;padding:10px 18px;cursor:pointer}
-button:hover{background:#3a3d44}
+* { box-sizing:border-box }
+html,body { margin:0;height:100%;overflow:hidden }
+body { background:radial-gradient(ellipse at 46% 42%,#211e23,#100f13 67%,#0b0a0e);color:#faf6f1;font:14px/1.35 system-ui,sans-serif;letter-spacing:-.02em }
+canvas { width:100%;height:100%;display:block;touch-action:none;cursor:grab }
+canvas:active { cursor:grabbing }
+header,footer { position:fixed;left:0;right:0;display:flex;align-items:center;pointer-events:none }
+header { top:max(22px,env(safe-area-inset-top));padding:0 26px;justify-content:space-between }
+strong { display:flex;gap:10px;align-items:center;font-weight:550;font-size:17px;letter-spacing:-.035em }
+svg { width:27px;height:25px }
+footer { bottom:max(22px,env(safe-area-inset-bottom));justify-content:center;gap:11px }
+nav { display:flex;background:#1c1b20ea;border:1px solid #ffffff17;padding:4px;border-radius:24px;pointer-events:auto }
+button { color:#c5c0c6;background:transparent;border:0;white-space:nowrap;border-radius:24px;font:inherit;font-weight:510;letter-spacing:-.015em;padding:9px 16px;cursor:pointer;transition:background .15s,color .15s }
+button:hover { color:#fff;background:#ffffff0c }
+button:focus-visible { outline:2px solid #aed3ff;outline-offset:2px }
+button[aria-pressed=true] { background:#f3efe9;color:#181519 }
+header .menu { display:flex;align-items:center;gap:10px }
+[data-color] { padding:0; width:29px; height:36px;display:grid;place-items:center }
+[data-color]::before { content:'';width:18px;height:18px;border-radius:50%;background:var(--skin);box-shadow:inset 0 0 0 1px #ffffff22 }
+[data-color]:hover::before { outline:1px solid #ffffff80;outline-offset:2px }
+[data-color][aria-pressed=true] { background:transparent }
+[data-color][aria-pressed=true]::before { outline:1.5px solid #fff;outline-offset:2px }
+nav.tones { padding:4px 9px }
+button:disabled { opacity:.4;cursor:default }
+output { position:absolute;top:73px;right:30px;color:#c2babf;font-size:12px;max-width:min(360px,80%);text-align:right;pointer-events:none }
+@media (max-width:655px) {
+  body { font-size:13px }
+  footer { flex-direction:column;gap:6px;bottom:max(14px,env(safe-area-inset-bottom)) }
+  header { padding:0 15px;top:max(14px,env(safe-area-inset-top)) }
+  strong { font-size:15px;gap:7px }
+  .brand { display:none }
+  header .menu { gap:6px }
+  nav.tones { padding:4px 5px }
+  header [data-color] { width:26px;height:37px }
+  [data-color]::before { width:16px;height:16px }
+  button { padding:10px 13px }
+  output { top:65px;right:20px }
+}
+@media (max-width:362px) {
+  strong span { display:none }
+  footer nav button { padding-inline:10px }
+}
+@media (max-height:480px) and (min-width:555px) {
+  header { top:8px }
+  footer { bottom:8px;flex-direction:row;gap:5px }
+  button { font-size:12px;padding:7px 9px }
+  header [data-color] { height:30px }
+  output { top:51px }
+}
 </style>
-<!-- With npm you would not need this list: npm install whorl-hand three -->
 <script type="importmap">{"imports":{
  "three":"../public/three.module.js",
  "three/addons/loaders/GLTFLoader.js":"../public/GLTFLoader.js",
  "three/addons/controls/OrbitControls.js":"../public/OrbitControls.js",
  "three/addons/libs/meshopt_decoder.module.js":"../public/meshopt_decoder.module.js",
- "whorl-hand":"../src/index.js"}}</script>
-<canvas></canvas>
-<nav><button data-to="0,0,0,0,0,0">Open</button><button data-to=".22,.26,.32,.38,.44,0">Relaxed</button><button data-to=".85,0,1,1,1,0">Point</button><button data-to="1,1,1,1,1,-.8">Fist</button></nav>
-<script type="module">
-import * as THREE from 'three'
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {loadHand} from 'whorl-hand'
-
-const canvas = document.querySelector('canvas'), renderer = new THREE.WebGLRenderer({canvas, antialias: true})
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-renderer.toneMapping = THREE.ACESFilmicToneMapping
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, .01, 10)
-scene.background = new THREE.Color('#17181b')
-scene.add(new THREE.HemisphereLight('#fff4ea', '#5a4a48', 1.4))
-const key = new THREE.DirectionalLight('#fff', 2.6); key.position.set(-.5, .8, .7); scene.add(key)
-const rim = new THREE.DirectionalLight('#cfe0ff', 1.6); rim.position.set(.8, .3, -.8); scene.add(rim)
-
-const hand = await loadHand()
-scene.add(hand.scene)
-const middle = new THREE.Box3().setFromObject(hand.scene).getCenter(new THREE.Vector3())
-const orbit = new OrbitControls(camera, canvas); orbit.enableDamping = true
-middle.y += .025
-orbit.target.copy(middle); camera.position.copy(middle).add(new THREE.Vector3(.27, .06, .74))
-
-let to = [0, 0, 0, 0, 0, 0]
-const now = to.slice()
-for (const b of document.querySelectorAll('button')) b.onclick = () => { to = b.dataset.to.split(',').map(Number) }
-new ResizeObserver(() => {
-  renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix()
-}).observe(document.body)
-renderer.setAnimationLoop(() => {
-  now.forEach((v, i) => { now[i] += (to[i] - v) * .1 })
-  hand.setBends(now)
-  orbit.update(); renderer.render(scene, camera)
-})
-document.documentElement.dataset.ready = 'yes'
-</script>
+ "whorl-hand":"../src/index.js",
+ "whorl-three":"./vendor/whorl.js"}}</script>
+</head>
+<body>
+<canvas tabindex="0" aria-label="3D hand. Drag to rotate, scroll or pinch to zoom. Hover or tap the hand to focus. F focuses the centre. Escape resets focus."></canvas>
+<header>
+ <strong><svg aria-hidden="true" viewBox="-4.3 -4 8.6 8" fill="none" stroke="currentColor" stroke-width=".74" stroke-linecap="round"><path d="M-3.6 -.65C-2.25 -.65 -1.45 -1.83 0 -1.83S2.25 -.65 3.6 -.65M-3.6 .65C-2.25 .65 -1.45 1.83 0 1.83S2.25 .65 3.6 .65M-2.72 -2.15C-1.92 -2.51 -1.12 -3.13 0 -3.13S1.92 -2.51 2.72 -2.15M-2.72 2.15C-1.92 2.51 -1.12 3.13 0 3.13S1.92 2.51 2.72 2.15"/><circle r=".9" fill="currentColor" stroke="none"/></svg><span>Whorl<span class="brand"> Hand</span></span></strong>
+ <div class="menu">
+ <nav aria-label="Skin tone" class="tones">
+  <button data-color="#dfab90" aria-label="Light" style="--skin:#eac3a8" aria-pressed="false" disabled></button>
+  <button data-color="#bd8363" aria-label="Warm" style="--skin:#ca8c6c" aria-pressed="true" disabled></button>
+  <button data-color="#88543b" aria-label="Brown" style="--skin:#915334" aria-pressed="false" disabled></button>
+  <button data-color="#5a3626" aria-label="Deep" style="--skin:#543428" aria-pressed="false" disabled></button>
+ </nav>
+ <nav aria-label="Material"><button data-skin="plain" aria-pressed="true">Plain</button><button data-skin="whorl" aria-pressed="false" disabled>Whorl</button></nav>
+ </div>
+</header>
+<output role="status">Loading hand…</output>
+<footer>
+ <nav aria-label="View">
+  <button data-view="hand" aria-pressed="true">Hand</button>
+  <button data-view="palm" aria-pressed="false" disabled>Palm</button>
+  <button data-view="print" aria-pressed="false" disabled>Fingerprint</button>
+  <button data-view="nail" aria-pressed="false" disabled>Nail</button>
+ </nav>
+ <nav aria-label="Pose">
+  <button data-to="0,0,0,0,0,0" aria-pressed="true">Open</button>
+  <button data-to=".22,.26,.32,.38,.44,0" aria-pressed="false">Relaxed</button>
+  <button data-to=".85,0,1,1,1,0" aria-pressed="false">Point</button>
+  <button data-to="1,1,1,1,1,-.8" aria-pressed="false">Fist</button>
+ </nav>
+</footer>
+<script type="module" src="./ready.js"></script>
+</body>
+</html>

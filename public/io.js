@@ -1,3 +1,5 @@
+import {printReady} from './print-fit.js'
+import {parsePrint} from './whorl-pads.js'
 import {readShape} from './morphology.js'
 import {anatomy} from './field-rig.js'
 import {creature} from './creature.js'
@@ -67,6 +69,9 @@ export function readScene(str){
   take(profile,src,odd?[['depth',.5,1.75],['palm',.55,1.7],['width',.55,1.7],['size',145,225]]:[['depth',.75,1.25],['palm',.8,1.2],['width',.8,1.2],['size',145,225]])
   check(Array.isArray(src.digits)&&src.digits.length===5)
   profile.anatomy=anatomy(src.anatomy)
+  if(src.print!=null){parsePrint(src.print);profile.print=src.print}
+  if(src.ridgeSpacing!=null)profile.ridgeSpacing=number(src.ridgeSpacing,.7,2.5)
+  if(src.coreDensity!=null)profile.coreDensity=number(src.coreDensity,1,1.3)
   profile.scanShape=readShape(src.scanShape)
   profile.gripFit=readFit(src.gripFit)
   profile.complexion=readComplexion(src.complexion)
@@ -174,6 +179,7 @@ export async function clip(stage,state,motion,progress,signal){
 }
 export async function glb(stage,state){
  const {GLTFExporter}=await import('./GLTFExporter.js')
+ await Promise.all([stage.first,stage.second].filter(mesh=>mesh.visible).map(printReady))
  const group=new T.Group(),hands=[]
  group.name='Hand Studio · metres';group.scale.setScalar(.001)
  const resources=new Set()
@@ -216,4 +222,3 @@ export async function glb(stage,state){
   download(new Blob([await packHands(file,hands)],{type:'model/gltf-binary'}),'Hand Studio.glb')
  }finally{resources.forEach(r=>r.dispose())}
 }
-

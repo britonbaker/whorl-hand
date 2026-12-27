@@ -28,7 +28,7 @@ vec3 hemoglobin(vec3 color,float volume,float empty,float rim){
 }
 uniform float trim,handOffset;
 uniform sampler2D microSurface;
-uniform sampler2D creases;
+uniform sampler2D creases, ductMap;
 uniform float intensityFold;
 float sq(float v){return v*v;}
 float groove(float delta,float w){return exp(-min(32.,sq(delta/w)));}
@@ -213,20 +213,36 @@ skin*=1.+.032*clearBlood;
 float taut=clamp(.83*flowV.z+.31*pressureV+.44*contact,0.,1.);
 float ridged=smoothstep(.17,.94,chartV.z);
 float roots=mix(1.,smoothstep(.3,17.,webV),1.-step(.3,id));
-float ridgeResponse=mix(.39,.97,smoothstep(112.,141.,-D.y))*roots*ridged;
-ridgeResponse*=1.-.76*groove(distal,.97);
-ridgeResponse*=clamp(.76+.39*hydration+.28*noise-.37*creaseInk,.23,1.);
+float ridgeResponse=mix(.54,1.03,smoothstep(108.,133.,-D.y))*roots*ridged;
+ridgeResponse*=1.-.41*groove(distal,.8);
+ridgeResponse*=clamp(.82+.31*hydration+.22*noise-.19*creaseInk,.48,1.);
 float relief=(.056*(skinCells.r-.57)*bio_grain+.017*grain-.017*pores+.004*flecks*bio_grain)*mix(1.,.42,ridgeResponse);
 relief+=detailAmt*(.019*(fine.r-.54)*bio_grain-.009*valleys-.006*grainLines*drying)+.005*(hydration-.5);
 relief-=.022*scaleEdge*bio_grain;
 relief*=1.-.33*finishV.x;
 relief-=.006*underLip+.007*lipGrain;
 relief*=1.-.38*taut;
-// Attenuate light inside the solved troughs only. Mip selection tracks
-// the screen footprint, including when a finger rotates edge-on.
+// Finger pads have a fine grain of their own. Keep the coarser
+// network of dorsal skin out of the ridges. Warmth comes from the
+// existing scattering model. A pore stays centred on the moving crest.
+float padSkin=clamp(roots*ridged*closeUp,0.,1.);
 float crest=texture2D(bumpMap,vBumpMapUv).r;
-skin*=1.-.091*ridgeResponse*max(0.,.68-crest);
-skin+=vec3(.019,.015,.012)*ridgeResponse*drying*smoothstep(.72,.99,crest);
+float capLight=smoothstep(.39,.83,crest);
+float duct=texture2D(ductMap,vBumpMapUv).r*padSkin;
+float sheen=smoothstep(.36,.81,hydration+.98*grain+.48*flecks)*capLight*padSkin;
+float dust=smoothstep(.28,.56,fine.g-.48+.38*grain)*drying*capLight*padSkin;
+float ridgeFacet=padSkin*(.46*grain+.29*(fine.g-.49));
+// Ridges catch the key in patches. Tiny interrupted lines go across
+// the sides of two or three crowns in the same moving pad chart.
+vec2 arcs=chartV.xy*vec2(34.,41.);
+float rollOff=field(arcs*.76+id+warp*.37);
+float glints=padSkin*capLight*smoothstep(.35,.86,rollOff+1.35*grain+.7*flecks);
+float twig=field(mat2(.61,.58,-.43,1.14)*arcs+.21*warp+.16*noise)-.5;
+float track=groove(twig,.057+.35*fwidth(twig))*smoothstep(.31,.77,rollOff)*padSkin;
+relief=mix(relief,.0047*grain+.0024*(fine.r-.52)+.0015*flecks-.0011*valleys,padSkin);
+relief+=padSkin*(.0013*grain+.0023*flecks+.0011*(fine.b-.5))-.007*track;
+skin*=1.+.29*ridgeFacet+.036*sheen+.028*glints+.068*track-.38*duct;
+skin+=vec3(.029,.024,.018)*dust;
 relief+=.023*noise-(.098-.04*taut)*folds-.011*fold+.043*roll;
 diffuseColor.rgb=skin;
 `
@@ -328,9 +344,9 @@ export function makeMaterial(height,isNail=false,shared=null){
   m.userData.creases.value=map
   m.addEventListener('dispose',()=>map.dispose())
  }
- m.customProgramCacheKey=()=>isNail?'plate136b':'skin107b'
+ m.customProgramCacheKey=()=>isNail?'plate136b':'skin108'
  m.onBeforeCompile=s=>{
-  if(!isNail){s.uniforms.microSurface={value:dermis()};Object.assign(s.uniforms,m.userData.scatter)}
+  if(!isNail){s.uniforms.microSurface={value:dermis()};s.uniforms.ductMap={value:height.openings};Object.assign(s.uniforms,m.userData.scatter)}
   Object.assign(s.uniforms,m.userData.biology)
   s.uniforms.handOffset=m.userData.handOffset
   s.uniforms.creases=m.userData.creases
@@ -385,7 +401,7 @@ varying vec3 jointFitV;
    .replace('#include <roughnessmap_fragment>',isNail?`#include <roughnessmap_fragment>
       roughnessFactor=clamp(.439-.281*bio_gloss+.076*tissue+.187*dryFlakes+.088*stripe+.025*specks+.186*seal+.051*lateral+.057*freeEdge-.146*coating+.098*bottom,.143,.61);
    `:`#include <roughnessmap_fragment>
-      roughnessFactor=clamp(.553+.094*noise+.111*grain+.032*palmar-.031*joint-.019*knuckle-.028*tip+.075*creaseInk+.072*(.5-hydration)-.047*taut+.08*valleys-.043*hydration+.094*scaleEdge+.062*nailWall+.056*ridgeResponse*(.5-crest)+.058*pores,.36,.71);
+      roughnessFactor=clamp(.553+.094*noise+.111*grain+.032*palmar-.031*joint-.019*knuckle-.028*tip+.075*creaseInk+.072*(.5-hydration)-.047*taut+.08*valleys-.043*hydration+.094*scaleEdge+.062*nailWall+.066*ridgeResponse*(.5-crest)+.058*pores-.071*padSkin-.077*sheen-.093*glints+.12*duct-.24*ridgeFacet+.052*track,.245,.71);
    `)
    .replace('#include <clearcoat_normal_fragment_maps>',isNail?`
      #include <clearcoat_normal_fragment_maps>
@@ -396,9 +412,32 @@ varying vec3 jointFitV;
      material.clearcoatRoughness=max(.109,roughnessFactor-.074);
    `:'#include <lights_physical_fragment>')
    .replace('#include <bumpmap_pars_fragment>',bump)
+   // A bent shading normal can point away from the eye at the
+   // silhouette. Keep the direct highlight finite, also in HDR views.
+   .replace('#include <lights_fragment_begin>',`
+     vec3 skinEye=normalize(vViewPosition);
+     float skinFacing=dot(skinEye,normal);
+     if(skinFacing<.08)normal=normalize(normal+(.08-skinFacing)*skinEye);
+     #include <lights_fragment_begin>
+   `)
+   .replace('#include <aomap_fragment>',`
+     reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(.85+6.*smoothstep(.08,.28,skinFacing)));
+     #include <aomap_fragment>
+   `)
    .replace('#include <normal_fragment_maps>',`
       vec2 h=vec2(dFdx(relief),dFdy(relief));
-      ${isNail?'':'vec2 du=.5*dFdx(vBumpMapUv),dv=.5*dFdy(vBumpMapUv); h+=bumpScale*vec2(texture2D(bumpMap,vBumpMapUv+du).r-texture2D(bumpMap,vBumpMapUv-du).r,texture2D(bumpMap,vBumpMapUv+dv).r-texture2D(bumpMap,vBumpMapUv-dv).r)*ridgeResponse*(1.34-.53*pressureV);'}
+      ${isNail?'':`
+      // Differentiate across a full texel near the lens so the
+      // highlight does not repeat the bilinear grid. At a distance
+      // follow the filtered footprint of the pixel.
+      vec2 dim=vec2(textureSize(bumpMap,0));
+      vec2 dx=dFdx(vBumpMapUv),dy=dFdy(vBumpMapUv);
+      vec2 span=max(vec2(1.),.5*dim*(abs(dx)+abs(dy)));
+      vec2 U=vec2(span.x/dim.x,0.),V=vec2(0.,span.y/dim.y);
+      vec2 slope=vec2(texture2D(bumpMap,vBumpMapUv+U).r-texture2D(bumpMap,vBumpMapUv-U).r,
+                      texture2D(bumpMap,vBumpMapUv+V).r-texture2D(bumpMap,vBumpMapUv-V).r)*.5*dim/span;
+      float strength=bumpScale*ridgeResponse*(1.10-.54*pressureV)*(1.+.24*noise-.12*capLight-.28*track+.19*(rollOff-.5)*padSkin);
+      h+=strength*vec2(dot(slope,dx),dot(slope,dy));`}
       // Bound the apparent normal tilt at chart and UV discontinuities.
       vec2 maxSlope=.69*vec2(length(dFdx(vViewPosition)),length(dFdy(vViewPosition)));
       h=clamp(h,-maxSlope,maxSlope);
@@ -418,4 +457,3 @@ export function setCreases(skin,profile){
  map.image.data=reliefMap(profile,512,params.handOffset.value)
  map.needsUpdate=true;params.mapKey=key
 }
-

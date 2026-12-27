@@ -17,7 +17,7 @@ const dot=(x,y,z,u)=>x*u.x+y*u.y+z*u.z
 // Find the first exposed point on each growth path, in the same field
 // used to cut the skin mesh. Trace the two flanks separately so a buried
 // side cannot be mistaken for a very long proximal fold.
-function nailSeam(b,model){
+export function nailSeam(b,model){
  const {R,base,top,forward,lateral}=b
  const p=V()
  function exposed(u,v){
@@ -186,6 +186,9 @@ export function surface(field,map,pitch=1.04,previous){
  }
  for(const digit of nailed)digit.claw?claw(digit,points,faces,plates,fit):nail(digit,points,faces,plates,model,fit)
  const spacing=.57,anatomy=profile.anatomy
+ // Capture the raised vessel on the same material plane as its relief.
+ // Only the more exposed vessels need extra colour in a posed Whorl skin.
+ const vessels=anatomy.veins>.42&&!profile.creature?new Float32Array(skinCount):null
  for(let i=0;i<skinCount;i++){
   const j=16*i,k=8*i,p=i*3
   const X=points[p],Y=points[p+1],Z=points[p+2]
@@ -346,7 +349,13 @@ export function surface(field,map,pitch=1.04,previous){
     const cushion=bell(H-39,24)*bell(U+23,13)+.58*bell(H-35,19)*bell(U-25,13)
     shift+=attrs[j+7]*swell*(cushion*(.58+.67*(anatomy.fat-1))-.42*arch)
    }
-   if(W<0)shift+=ramp(2,11,-W)*(extensorTracks(heads,U,H,anatomy.tendons*(1.45-.45*(anatomy.stylize??0)))+rest[k+3]*.67*heads[0].veil+(anatomy.veins?anatomy.veins*veinRelief(U,H):0))
+   if(W<0){
+    const back=ramp(2,11,-W),path=anatomy.veins?veinRelief(U,H):0
+    const exposed=ramp(.42,1.32,anatomy.veins)
+    const vessel=path*(1-exposed*(1-ramp(-54,-28,H)))
+    if(vessels)vessels[i]=back*exposed*vessel
+    shift+=back*(extensorTracks(heads,U,H,anatomy.tendons*(1.45-.45*(anatomy.stylize??0)))+rest[k+3]*.67*heads[0].veil+anatomy.veins*vessel)
+   }
   }
   if(H>36&&H<126&&W<5&&(!finger||s<39&&z>1.1)){
    const gate=(1-ramp(0,5,W))*(finger?ramp(1.1,4,z)*(1-ramp(30,39,s)):1)
@@ -355,7 +364,13 @@ export function surface(field,map,pitch=1.04,previous){
   if(guard)guard[i]=ramp(.8,5,model.obstacle(X,Y,Z))
   // Human folds, tendons and pads do not belong on a creature.
   if(profile.creature){height[i]=stretch[i]=0;if(lag)lag[i]=0}
-  else height[i]=shift*scale*(guard?guard[i]:1)
+  else{
+   const detail=1-(anatomy.film??0)
+   height[i]=shift*scale*(guard?guard[i]:1)*detail
+   // Rounded hands keep just the broader part of an exposed vessel.
+   if(vessels&&detail!==1)height[i]+=.47*(1-detail)*vessels[i]*scale*(guard?guard[i]:1)
+   if(detail!==1){stretch[i]*=detail;if(lag)lag[i]*=detail}
+  }
  }
  const g=new T.BufferGeometry(),inter=new T.InterleavedBuffer(attrs,16),bind=new T.InterleavedBuffer(rest,8)
  for(const [key,offset] of [['digit',0],['palm',4],['chart',8],['finish',12]])g.setAttribute(key,new T.InterleavedBufferAttribute(inter,4,offset))
@@ -378,7 +393,7 @@ export function surface(field,map,pitch=1.04,previous){
  const affected=[],links=[],sums=new Float32Array(skinCount*3)
  const factors=new Float32Array(skinCount),degree=new Uint8Array(skinCount)
  for(let i=0;i<skinCount;i++){
-  const w=profile.creature?0:ramp(.025,.3,rest[i*8+5])
+  const w=profile.creature?0:(1-(anatomy.film??0))*ramp(.025,.3,rest[i*8+5])
   if(!w)continue
   if(grip&&model.obstacle(points[3*i],points[3*i+1],points[3*i+2])<5*scale)continue
   affected.push(i);factors[i]=w
@@ -400,6 +415,7 @@ export function surface(field,map,pitch=1.04,previous){
  }
  g.userData.chains=field.chains
  g.userData.field={grid,pitch:pitch*scale,skinCount,skin,scale,widths:digits.map(d=>d.R),pads:profile.anatomy?.pads??1,parts:model.parts.length}
+ if(vessels)g.userData.field.vessels=vessels
  const regions=coat(g,field,stretch,lag,guard)
  g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox()
  bindStrata(g,field,stretch,regions)

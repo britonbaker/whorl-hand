@@ -114,8 +114,9 @@ export const tuneRelief=({open={},wedge={},...rest})=>{for(const [set,o] of [[RE
 const Y=new Vector3(0,1,0),Z=new Vector3(0,0,1)
 const ROOM={gap:1.5,steps:14,most:.2,lever:4,stout:1.15}
 export const tuneRoom=o=>Object.assign(ROOM,o)
-export const anatomyDefaults={stylize:0,pads:1,webbing:1,knuckles:1,thenar:1,forearm:1,plate:1,epidermis:1,dermis:1,fat:1,tension:1,slack:1,regional:1,recovery:1,joints:0,tendons:1,veins:0,wristbone:.5}
+export const anatomyDefaults={palmWidth:1,wristWidth:1,tipTaper:1,film:0,stylize:0,pads:1,webbing:1,knuckles:1,thenar:1,forearm:1,plate:1,epidermis:1,dermis:1,fat:1,tension:1,slack:1,regional:1,recovery:1,joints:0,tendons:1,veins:0,wristbone:.5}
 export const tissueControls={
+ palmWidth:['Palm width',.85,1.15],wristWidth:['Wrist width',.77,1.15],tipTaper:['Tip width',.82,1.12],film:['Rounded cartoon',0,1],
  stylize:['Stylize',0,1],pads:['Fingertip pads',.87,1.14],knuckles:['Knuckle size',.87,1.14],
  webbing:['Finger webbing',.74,1.3],thenar:['Thumb muscle',.78,1.22],
  forearm:['Arm, slim to strong',.81,1.22],plate:['Nail width',.83,1.13],
@@ -220,14 +221,25 @@ export function tuneFist(a,g=FIST_GAP,share=FIST_SHARE){FIST=a;FIST_GAP=g;FIST_S
 // rounder digits on a broader palm, with the fine relief fading out. It acts
 // on the measurements, so bones, poses and rig stay the same.
 const blend=(a,b,s)=>Object.fromEntries(Object.entries(a).map(([k,r])=>[k,r.map((v,i)=>v+(b[k][i]-v)*s)]))
-let STYLE={digits:[-.14,-.3,-.36,-.31,-.2],girth:[.36,.4,.4,.46,.56],width:.2,palm:-.12,depth:.12,wrist:-.14,relief:1,head:0,melt:3,back:.22,deep:5.5,lift:.18,plate:-.08,ease:.2,untuck:.7,onset:8,gap:5,web:[16,20,36,.25],early:3,reach:.35}
-export function tuneStyle(o){STYLE={...STYLE,...o}}
-function styled(p){
- const s=p.anatomy?.stylize
+let BASIC={digits:[-.14,-.3,-.36,-.31,-.2],girth:[.36,.4,.4,.46,.56],width:.2,palm:-.12,depth:.12,wrist:-.14,relief:1,head:0,melt:3,back:.22,deep:5.5,lift:.18,plate:-.08,ease:.2,untuck:.7,onset:8,gap:5,web:[16,20,36,.25],early:3,reach:.35}
+export function tuneStyle(o){BASIC={...BASIC,...o}}
+// Cross sections for the smooth cartoon. Each station is a distance
+// in finger links from the tip, with lateral, dorsal and pad radii.
+// These drive the same continuous field and joints as the human hand.
+const FILM={style:{digits:[-.04,-.17,-.2,-.18,-.12],girth:[.42,.36,.36,.38,.42],width:.13,palm:-.04,depth:.13,wrist:-.2,back:.1,deep:5,melt:4,lift:0,plate:0},
+ thumb:{ray:[9,7.5,9.5],metacarpal:[11.6,9.6,12],mcp:[11,9.6,11.4],shaft:[10.3,9.3,10.6],dip:[9.7,8.7,10],pad:[9,8,9.4],taper:[8.5,7.5,8.9],cap:[7.4,6.5,7.7]},
+ finger:{mcp:[10.7,9.8,10.7],shaft:[10.1,9.4,10.1],pip:[9.5,8.9,9.6],middle:[8.9,8.3,9.1],dip:[8.3,7.7,8.7],pad:[7.8,7.1,8.3],cap:[6.7,6,7.1]},
+ // One line per digit: place (0 the tip, 1 the end joint, 2 the next, 3 the knuckle), half width, back, pad.
+ lines:[
+  [[0,0,.4,-.4],[.04,3.6,3.7,3],[.09,5.3,5.1,4.9],[.16,6.7,6.2,6.5],[.25,7.8,7,7.9],[.36,8.7,7.6,9],[.5,9.4,8,9.8],[.7,9.95,8.3,10.2],[1,10.4,8.7,10.4],[1.5,11,9.4,11],[2,11.1,9.2,10.6],[2.4,10.2,7.6,9.4],[3,7,5,7]],
+  [[0,0,.3,-.3],[.04,3.3,3.2,2.9],[.09,4.8,4.5,4.6],[.16,5.9,5.4,6],[.25,6.75,6.1,7.1],[.36,7.3,6.5,8],[.5,7.75,6.9,8.6],[.7,8.2,7.3,8.9],[1,8.8,7.9,9],[1.5,9.7,8.7,9.6],[2,10.4,9.1,10.1],[2.5,10.6,7.8,9],[3,9,3.8,6.2]]],
+ join:5.5,nail:{wide:4.7,root:-6.2,free:2.2,high:6.5,heel:4,smile:3,arch:.7}}
+const lerpStyle=(base,round,t)=>Array.isArray(base)?base.map((v,i)=>lerpStyle(v,round[i],t)):base+(round-base)*t
+function styled(p,s,STYLE){
  if(!s)return p
  return {...p,digits:p.digits.map((v,d)=>v*(1+STYLE.digits[d]*s)),girth:p.girth.map((v,d)=>v*(1+STYLE.girth[d]*s)),
   width:p.width*(1+STYLE.width*s),palm:p.palm*(1+STYLE.palm*s),depth:p.depth*(1+STYLE.depth*s),wrist:p.wrist*(1+STYLE.wrist*s),
-  anatomy:{...p.anatomy,plate:(p.anatomy.plate??1)*(1+STYLE.plate*s)},foldDepth:(p.foldDepth??1)*(1-.92*s),traceMix:(p.traceMix??1)*(1-s)}
+  anatomy:{...p.anatomy,stylize:s,plate:(p.anatomy.plate??1)*(1+STYLE.plate*s)},foldDepth:(p.foldDepth??1)*(1-.92*s),traceMix:(p.traceMix??1)*(1-s)}
 }
 // Fill in what follows from the number of fingers: each one's length by its
 // place in the hand, and a palm wide enough to carry them side by side.
@@ -238,20 +250,58 @@ function populate(p){
  const width=palmWidth(n,p.width,Math.max(...girth.slice(1,n+1))*scale,size)
  return {...p,digits,girth,width,wrist:p.wrist*(p.width/width)**(width<p.width?.2:.5)}
 }
+// A thin pad can still hang above the palm even at full curl.
+// Find the missing travel against this hand's palm.
+// Bend within the finger's own plane, preserving lengths and nail attitude.
+// The small overlap is taken up by the paired flesh fields below.
+function seatPad(nodes,top,field,R,load,stop){
+ const normal=axis(nodes[0],nodes[1]).cross(axis(nodes[1],nodes[2]))
+ if(normal.lengthSq()<.01)return
+ normal.normalize()
+ const gap=()=>{
+  let g=Infinity
+  for(let j=0;j<=6;j++){
+   const p=mix(nodes[2],nodes[3],j/6)
+   g=Math.min(g,field.distance(p.x,p.y,p.z)-(7.65-.84*j/6)*R)
+  }
+  return g
+ }
+ const bend=angle=>{
+  for(const [k,share] of [[0,.32],[1,.68]]){
+   for(let i=k+1;i<=3;i++)nodes[i].sub(nodes[k]).applyAxisAngle(normal,angle*share).add(nodes[k])
+  }
+  top.applyAxisAngle(normal,angle)
+ }
+ let distance=gap()
+ const target=distance+load*(.91*stop-distance)
+ const reach=nodes[1].distanceTo(nodes[3])
+ for(let i=0;i<10&&distance>target+.02*R;i++){
+  const angle=Math.min(.03,(distance-target)/reach)
+  bend(angle)
+  const next=gap()
+  if(next>=distance){bend(-angle);break}
+  distance=next
+ }
+}
 // Leave the palm unsampled until someone asks. The live hand never does.
 let LAZY=false
 export function tuneLazy(on){LAZY=on}
 export function layout(profile,side,pose,bends,joint,state,drive){
- profile=styled(profile)
+ const film=profile.creature?0:(profile.anatomy?.film??0)
+ const cartoon=film+(1-film)*(profile.anatomy?.stylize??0)
+ const STYLE=film?{...BASIC,...Object.fromEntries(Object.entries(FILM.style).map(([k,v])=>[k,lerpStyle(BASIC[k],v,film/cartoon)]))}:BASIC
+ profile=styled(profile,cartoon,STYLE)
  if(profile.creature)profile=populate({...profile,creature:creature(profile.creature)})
- const cartoon=profile.anatomy?.stylize??0
+ // The scanner's width calibrates the whole hand. These relative
+ // adjustments belong to this solve only, never to the saved scan.
+ const opt=anatomy(profile.anatomy),armBreadth=profile.width
+ if(opt.palmWidth!==1)profile={...profile,width:profile.width*opt.palmWidth}
  const snug=(...ds)=>profile.creature?0:(1-Math.min(1,STYLE.onset*cartoon))*ramp(SNUG.from,1,Math.min(...ds.map(d=>bends?.[d]??(pose==='curl'?1:0))))
  const grip=!!state,wide=pose==='landscape',classic=pose==='classic'
  const thumbSpread=bends?.[5]??0,indexBend=bends?.[1]??0
  if(bends?.length>5)bends=bends.slice(0,5)
  const flip=side==='right'?-1:1
  const size=profile.size/(88*profile.palm+97*profile.digits[2])
- const opt=anatomy(profile.anatomy)
  const held=grip||pose==='point'?placed(GRIPS[pose]):null,ref=held??{arm:ARM,palm:PALM},loosened=pose==='classic'?placed(GRIPS.loose):null
  const scale=profile.size/185
  const width=grip?(wide?state.device.h:state.device.w):0
@@ -412,7 +462,7 @@ export function layout(profile,side,pose,bends,joint,state,drive){
  const girth=beast?[1.036,1,1,1,1]:[1.036,1,1.03,.943,.826]
  // The thumb's distal phalanx and nail are clearly broader than a finger's.
  // Its base stays close to the index so the first web keeps its saddle.
- const tipWidth=[1.11,1,1,1,1]
+ const tipWidth=[1.11,1,1,1,1].map(w=>w*opt.tipTaper)
  // The opposed thumb rests on the curled fingers rather than through them.
  // Move it rigidly until the swept digit envelopes (the same samples as the
  // pose guard) clear by a small gap. A first pass pivots the whole ray at
@@ -553,7 +603,9 @@ export function layout(profile,side,pose,bends,joint,state,drive){
   // A finger that is short for its thickness folds less, skin meets skin sooner.
   // The index comes closest to the guard's joint limit, so it alone needs this.
   if(d===1&&human)turns[1]-=tight*Math.max(0,ROOM.stout*(profile.girth[d]*LENGTHS[d]/profile.digits[d]-1)-.03)
-  const R=k=>profile.girth[k]*girth[k]*scale
+  // Use the same tip width as the final clearance test. Using the
+  // shaft width here can cancel an entire curl on a tapered finger.
+  const R=k=>profile.girth[k]*girth[k]*tipWidth[k]*scale
   const envelope=(k,from)=>{
    const out=[],n=chains[k].nodes
    for(let l=from;l<n.length-1;l++)for(let j=l?1:4;j<=8;j++){
@@ -591,7 +643,7 @@ export function layout(profile,side,pose,bends,joint,state,drive){
  // default one has less. Turn such a finger back about its knuckle.
  if(human&&active&&!grip&&pose!=='point')for(const [d,k] of [[1,2],[3,2],[4,3]]){
   const {nodes}=chains[d],swept=i=>{
-   const out=[],n=chains[i].nodes,R=profile.girth[i]*girth[i]*scale
+   const out=[],n=chains[i].nodes,R=profile.girth[i]*girth[i]*tipWidth[i]*scale
    for(let l=0;l<n.length-1;l++)for(let j=l?1:4;j<=8;j++){
     const u=j/8,r=l===0?9.05:l===1?8.57-1.05*u:(7.46-.81*u)*opt.pads
     out.push([n[l].clone().lerp(n[l+1],u),r*R*(scan?.taper[i][2]??1)])
@@ -635,8 +687,9 @@ export function layout(profile,side,pose,bends,joint,state,drive){
  if(settle)clearThumb(false,null,0,human&&wrap>WRAP.turn)
  if(wrap)clearThumb(true,null,1)
  const obstacle=grip?deviceField(width,wide?state.device.w:state.device.h,state.device.t,state.device.r,flip):null
+ const envelopeWidths=()=>chains.map((_,d)=>scale*profile.girth[d]*girth[d]*tipWidth[d]*(scan?.taper[d][2]??1))
  if(grip){
-  const widths=chains.map((_,d)=>scale*profile.girth[d]*girth[d]*tipWidth[d]*(scan?.taper[d][2]??1))
+  const widths=envelopeWidths()
   const wristFit=fitWrist(chains,obstacle,widths,state,scale)
   motor.wrist=wristFit
   const center=new Vector3(),shift=v(wristFit.shift)
@@ -665,7 +718,7 @@ export function layout(profile,side,pose,bends,joint,state,drive){
   return part
  }
  const breadth=profile.width,depth=profile.depth
- const fw=profile.wrist*breadth,thickness=Math.sqrt(profile.wrist)*depth
+ const fw=profile.wrist*armBreadth*opt.wristWidth,thickness=Math.sqrt(profile.wrist)*depth
  const elbow=at(fore[2],axis(fore[1],fore[2]),33*scale)
  // Only the end of the forearm goes through the palm filter, so the wrist
  // turns without a ring. Farther down the plain shaft takes over.
@@ -841,10 +894,10 @@ export function layout(profile,side,pose,bends,joint,state,drive){
  // the wrist is follows from the hand, and the slider goes from slim to strong.
  const lower=beast||cartoon>=1?null:personArm()
  function personArm(){
-  const girth=190.8*Math.hypot(breadth*81.5,depth*35.7)/Math.hypot(81.5,35.7),strong=.5+2.6*(opt.forearm-1)
-  const round=wristGirth(girth)*(1.44*profile.wrist+Math.sqrt(profile.wrist))/2.44
+  const girth=190.8*Math.hypot(armBreadth*81.5,depth*35.7)/Math.hypot(81.5,35.7),strong=.5+2.6*(opt.forearm-1)
+  const round=wristGirth(girth)*(1.44*profile.wrist*opt.wristWidth+Math.sqrt(profile.wrist))/2.44
   return armField(filtered.distance,{from:wrist,to:elbow,cross,up,unit:183/180*scale,wrist:round,most:round*(1.482+.237*strong),
-   flat:Math.min(1.9,Math.max(1.1,1.44*Math.sqrt(profile.wrist)*breadth/depth)),bone:1.6*opt.wristbone,tendon:.7*opt.tendons,muscle:.2+strong})
+   flat:Math.min(1.9,Math.max(1.1,1.44*Math.sqrt(profile.wrist)*armBreadth*opt.wristWidth/depth)),bone:1.6*opt.wristbone,tendon:.7*opt.tendons,muscle:.2+strong})
  }
  const old=(x,y,z)=>{
   const t=((x-wrist.x)*down.x+(y-wrist.y)*down.y+(z-wrist.z)*down.z)/scale
@@ -861,12 +914,13 @@ export function layout(profile,side,pose,bends,joint,state,drive){
  // The metacarpal heads, left standing as the fingers swing around them.
  // They go on after the palm's smoothing, which would fill their valleys.
  for(let i=0;i<4;i++){
-  const head=heads[i+1];if(!head?.t||lost(i+1))continue
+  const head=heads[i+1];if(film===1||!head?.t||lost(i+1))continue
   const m=chains[i+1].nodes[0],w=(HEAD[0]+[0,.3,-.4,-1.2][i])*depth-4*(1-head.t)-STYLE.head*2*cartoon,p=at(head.p,up,(STYLE.deep*cartoon-HEAD[1])*scale)
   add(at(p,long,-HEAD[3]*scale),p,w-HEAD[4],w,HEAD[2]+STYLE.melt*cartoon,cross,1)
   add(p,m,w,w-.6,HEAD[2]+STYLE.melt*cartoon,cross,1)
  }
  const palmField=solid(parts.slice())
+ const clench=active&&!grip&&pose!=='point'&&!joint?snug(1,2,3,4):0
  // The thumb blends into its own copy of the palm. Thumb and fingers
  // then meet with a hard minimum, so a thumb laid across curled fingers
  // touches them without a smooth-union web.
@@ -877,6 +931,7 @@ export function layout(profile,side,pose,bends,joint,state,drive){
   // intermediate hinge toward the palm normal until its distal envelope
   // clears the palm field. Rotate all descendants, including the nail.
   if(!grip&&d&&pose!=='point'){
+   if(clench&&!lost(d))seatPad(nodes,tops[d],palmField,R,clench,FIST_PALM[d]*Math.min(scale,R))
    const pivot=nodes[1],tip=nodes[3]
    const dir=axis(pivot,tip)
    if(dir.dot(long)<0){
@@ -917,8 +972,19 @@ export function layout(profile,side,pose,bends,joint,state,drive){
    tops[d].applyAxisAngle(up,angle)
   }
  }
+ // A narrow palm can crowd the middle pair even when fully open. Turn
+ // both fingers about their own knuckles without changing the palm,
+ // lengths or radii. Device grips already solve this against the phone.
+ const refit=human&&!grip&&(film||opt.palmWidth!==1||opt.tipTaper!==1||
+  !cartoon&&(depth!==1||profile.girth.some(g=>g!==1)))
+ if(refit){
+  separate(chains,tops,envelopeWidths(),scale,opt.pads,null,null,48)
+ }
  if(settle)clearThumb(true,palmField)
  if(wrap)clearThumb(true,palmField,1)
+ // The pad used to seat the thumb is offset from the bone. Check the
+ // swept bones too, after seating, including a wide pointing hand.
+ if(refit&&crowded())separate(chains,tops,envelopeWidths(),scale,opt.pads,null,null,16,true)
  for(const [d,chain] of chains.entries()){
   const {nodes}=chain
   const [baseWidth,midWidth,padWidth]=scan?.taper[d]??[1,1,1]
@@ -943,7 +1009,8 @@ export function layout(profile,side,pose,bends,joint,state,drive){
   const cushion=.28*(opt.fat-1)+.095*(opt.dermis-1),kn=opt.knuckles,pads=opt.pads
   const p1=nodes.at(-2),p2=nodes.at(-1),dip=frames.at(-1),len=dip.length,guide=d&&!beast?BED*R:len
   const tip=len+(d?[0,5.37,5.37,5.28,5.14][d]:5.46)*R*pads
-  const T=cartoon?blend(DIGIT[d?1:0],ROUND[d?1:0],cartoon):DIGIT[d?1:0],cap=(T.cap[1]+T.cap[2])/2*distal*pads*scale,core=tip-cap
+  const round=film?blend(ROUND[d?1:0],FILM[d?'finger':'thumb'],film):ROUND[d?1:0]
+  const T=cartoon?blend(DIGIT[d?1:0],round,cartoon):DIGIT[d?1:0],cap=(T.cap[1]+T.cap[2])/2*distal*pads*scale,core=tip-cap
   const at0=(s,row,g)=>[s,(row[0]+.8*cushion)*g*scale,row[1]*g*scale,(row[2]+cushion)*g*scale]
   const L0=d?frames[0].length:0,L1=frames.at(-2).length,joint=L0+L1,rows=[]
   // A folding thumb flattens where it lies on the palm, so the two never
@@ -998,8 +1065,8 @@ export function layout(profile,side,pose,bends,joint,state,drive){
    for(const row of rows)row[0]+=lead
    rows.unshift([0,deep*.9,deep*.8,deep*.8],[lead*.55,...root.map(r=>.5*r+.45*deep)])
   }
-  const base=d?(beast?Math.min(15,Math.max(4.45*Math.max(1,g),.62*Math.max(apart(d-1),apart(d)))):4.45)+(d===1?5.74*spread*open+FOLD*(heads[1]?.t??0):0):4+4.5*spread*open,run=d?L0/(beast?1:1.2):L1
-  const joinAt=s=>(1.1+(base+(d?0:2*ramp(lead,0,s))-1.1)*(1-ramp(.3*run,.9*run,s-lead)))*scale,real=!beast&&!cartoon
+  const base=d?(beast?Math.min(15,Math.max(4.45*Math.max(1,g),.62*Math.max(apart(d-1),apart(d)))):4.45+film*(FILM.join-4.45))+(d===1?5.74*spread*open+FOLD*(heads[1]?.t??0):0):4+4.5*spread*open,run=d?L0/(beast?1:1.2):L1
+  const joinAt=s=>(1.1+(base+(d?0:2*ramp(lead,0,s))-1.1)*(1-ramp(.3*run,.9*run,s-lead)))*scale,real=!beast&&(!cartoon||film>0)
   const part=real?natural():tube(tubeFrames,rows,joinAt,beast?.95*9.2*g*scale:0,d&&beast?1:0)
   function natural(){
    const pick=(x,...p)=>{let i=0;while(i<p.length-2&&x>p[i+1][0])i++;const [a,u]=p[i],[b,w]=p[i+1];return u+(w-u)*ramp(a,b,x)},g0=d?distal*pads:g*padWidth*pads
@@ -1016,7 +1083,14 @@ export function layout(profile,side,pose,bends,joint,state,drive){
    const end=lead+joint+tip,place=s=>{const t=s-lead;return t>=joint?(end-s)/tip:d&&t<L0?2+(L0-t)/L0:!d&&t<0?2-t/lead:1+(joint-t)/L1}
    const line=tubeFrames.slice(),core=tip-.27*(tip+guide-len);line[line.length-1]={...dip,length:core,b:at(dip.a,dip.dir,core)}
    const valleys=FOLDS[d?1:0].map(([back,deep,wide],i)=>[lead+(d?[joint,L0][i]:joint)-back*g*scale,deep*g*scale*(1-.5*squeeze),wide*g*scale])
-   return limb(line,s=>law(place(s)),end,valleys,joinAt)
+   if(!film)return limb(line,s=>law(place(s)),end,valleys,joinAt)
+   const soft=outline(FILM.lines[d?1:0].map(([x,...r])=>{
+    const t=ramp(2.5,.6,x),taper=1+(opt.tipTaper-1)*t
+    const scanWidth=pick(x,[.6,padWidth],[1.5,midWidth],[2.5,baseWidth])
+    return [x,...r.map(v=>v*g*(d===4?.97:1)*scale*taper*scanWidth)]
+   }))
+   const radius=x=>film===1?soft(x):lerpStyle(law(x),soft(x),film)
+   return limb(line,s=>radius(place(s)),end,film===1?[]:valleys.map(([p,h,w])=>[p,h*(1-film),w]),joinAt)
   }
   if(!d&&THUMB_GROUP)part.group=1
   if(lost(d))Object.assign(part,{distance:()=>1e3,beyond:()=>1e3,bounds:new Box3(nodes[0].clone(),nodes[0].clone())})
@@ -1028,6 +1102,13 @@ export function layout(profile,side,pose,bends,joint,state,drive){
    arch:[.85,.995,.97,1.04,1.11][d]+NAIL.arch,shell:[.668,.586,.603,.584,.569][d],
    heel:[3.18,3.54,3.32,3.46,3.58][d]*NAIL.heel,smile:[2.41,2.53,2.34,2.51,2.62][d]*NAIL.smile})
  }
+ if(film)for(const b of digits){
+  const N=FILM.nail,k=b.d?1:1.12
+  const cut={width:N.wide*k*b.R*opt.plate,root:b.len+N.root*k*b.R,free:b.len+(N.free+profile.trim)*b.R,
+   uncut:b.len+N.free*b.R,depth:N.high*b.R,skew:0,heel:N.heel,smile:N.smile,arch:N.arch,flute:0,tilt:0}
+  for(const [key,value] of Object.entries(cut))b[key]=lerpStyle(b[key],value,film)
+  if(film===1)b.folds=null
+ }
  if(beast?.claw)for(const b of digits)if(!b.bare){
   // Measure the finished finger where the claw will lie. All its sizes follow.
   const f=parts[parts.length-5+b.d].distance,q=new Vector3(),reach=(dir,t)=>{
@@ -1036,6 +1117,9 @@ export function layout(profile,side,pose,bends,joint,state,drive){
   const wide=t=>(reach(b.lateral,t)+reach(b.lateral.clone().negate(),t))/2,rough=wide(b.tipAt-7*b.R),t=b.tipAt-1.4*rough
   setClaw(b,beast.claw,wide(t),reach(b.top,b.tipAt-2*beast.claw.seat*rough))
  }
+ // Keep the unloaded thumb and palm for the last part of the squeeze.
+ // Copy the part records before hollow() replaces their distance functions.
+ const freePalm=clench?solid(parts.slice(0,-4).map(p=>({...p}))).distance:null
  const skins=parts.slice(-5).map(p=>p.distance)
  // Closing digits press on each other and on the palm.
  const tubes=[0,1,2,3,4].map(d=>({d,part:parts[parts.length-5+d],on:shut(d)})).filter(t=>t.on)
@@ -1047,7 +1131,7 @@ export function layout(profile,side,pose,bends,joint,state,drive){
   const raw=tubes.map(t=>t.part.distance),full=tubes.map(t=>t.part.distance)
   // How wide each crevice is, and how far a point lies outside a digit's box,
   // told low: nothing nearer than that can touch it.
-  const toPalm=tubes.map(t=>crevice(t.on,t.d)),between=tubes.map(t=>tubes.map(o=>crevice(Math.min(t.on,o.on),t.d,o.d)))
+  const toPalm=tubes.map(t=>crevice(t.on,t.d)-(t.d?1.52*scale*clench:0)),between=tubes.map(t=>tubes.map(o=>crevice(Math.min(t.on,o.on),t.d,o.d)))
   const away=({min:a,max:b},x,y,z)=>.6*Math.max(a.x-x,x-b.x,a.y-y,y-b.y,a.z-z,z-b.z)
   const meets=tubes.map((t,i)=>tubes.flatMap((o,j)=>j!==i&&(!t.d||!o.d||Math.abs(t.d-o.d)===1)?[j]:[]))
   const hollow=(x,y,z)=>{
@@ -1112,6 +1196,7 @@ export function layout(profile,side,pose,bends,joint,state,drive){
   }}
  }
  const model=solid(parts,obstacle,fillet)
+ if(freePalm)model.freePalm=freePalm
  model.digits=digits;model.smooth=!!beast
  model.distanceWithNails=(x,y,z)=>{
   let d=model.distance(x,y,z),keratin=Infinity

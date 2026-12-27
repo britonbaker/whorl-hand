@@ -17,7 +17,10 @@ nav,label{pointer-events:auto;display:flex;align-items:center;background:#141519
 button{cursor:pointer;color:#ddd;background:transparent;font:inherit;font-weight:550;border:none;padding:10px 16px;border-radius:24px}
 button[aria-pressed=true]{background:#eef0ef;color:#111}
 label{padding:11px 18px;gap:14px;width:min(340px,94vw)}input{min-width:0;accent-color:#b6e6d1;flex:1;min-width:60px}
-@media(max-width:620px){nav{display:grid;grid-template-columns:repeat(3,1fr);border-radius:24px;width:min(340px,94vw)}button{font-size:13px;padding:10px}header{padding:16px 14px 45px}header span{display:none}}
+body{overflow:hidden}
+@media(max-width:790px){nav{display:flex;flex-wrap:wrap;justify-content:center;border-radius:24px;width:min(410px,97vw)}button{font-size:13px;padding:9px 10px}header{padding:16px 14px 45px}header span{display:none}}
+@media(max-width:374px){nav button{font-size:12px;padding:8px 7px}}
+@media(max-height:500px){footer{gap:5px;padding-bottom:6px}header{padding:9px 14px 25px}nav button{font-size:12px;padding:6px 8px}nav{width:auto}label{padding-block:7px}}
 #sheet{width:min(340px,94vw);display:flex;align-items:center;gap:8px;pointer-events:auto}
 #sheet[hidden]{display:none}
 #sheet label{flex:1;min-width:0;gap:9px;padding-inline:14px}
@@ -28,7 +31,7 @@ label{padding:11px 18px;gap:14px;width:min(340px,94vw)}input{min-width:0;accent-
 #clay[aria-pressed=true]{background:#eef0ef}
 </style>
 <script type="importmap">{"imports":{"three":"../public/three.module.js"}}</script>
-<main><canvas aria-label="Drag to orbit the hand or scroll to zoom"></canvas></main>
+<main><canvas tabindex="0" aria-label="Drag to orbit the hand or scroll to zoom. In Fingerprint, hover or tap to focus, press F for the center or Escape to reset focus."></canvas></main>
 <header><strong>Hand Studio</strong><span>Three.js material study</span><output>Loading hand…</output></header>
 <footer>
  <label><span>Compression</span><input aria-label="Adjust material" type="range" min="0" max="100" value="78"></label>
@@ -38,9 +41,8 @@ label{padding:11px 18px;gap:14px;width:min(340px,94vw)}input{min-width:0;accent-
   <button id="clay" aria-pressed="false">Clay</button>
  </div>
  <nav aria-label="View">
-  <button aria-pressed="true">Pressure</button><button>Knuckles</button><button>Hair</button><button>Cuticle</button><button>Folds</button><button>Backlight</button>
+  <button aria-pressed="true">Pressure</button><button>Knuckles</button><button>Hair</button><button>Cuticle</button><button>Folds</button><button>Backlight</button><button>Fingerprint</button>
  </nav>
 </footer>
 <script type="module" src="./study.js"></script>
 </html>
-
